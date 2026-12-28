@@ -41,14 +41,12 @@ It takes what you have: album folders, a single song, a whole CD with a cue shee
 You need Docker and one album.
 
 ```bash
-git clone https://github.com/SpechtLabs/sleeve.git && cd sleeve
-docker build -f deploy/Dockerfile -t sleeve .
-mkdir -p try/media try/data
+mkdir -p ~/sleeve-try/media ~/sleeve-try/data && cd ~/sleeve-try
 docker run --rm --user "$(id -u):$(id -g)" -p 127.0.0.1:8337:8337 \
-  -v "$PWD/try/media:/media" -v "$PWD/try/data:/data" sleeve
+  -v "$PWD/media:/media" -v "$PWD/data:/data" ghcr.io/spechtlabs/sleeve:latest
 ```
 
-Open <http://localhost:8337> and drop the album on the page. It ends up in `try/media/Music`, and your own files stay where they are. [The tutorial](docs/getting-started/quick-start.md) goes on from here.
+Open <http://localhost:8337> and drop the album on the page. It ends up in `~/sleeve-try/media/Music`, and your own files stay where they are. [The tutorial](docs/getting-started/quick-start.md) goes on from here.
 
 ## Run it next to Jellyfin
 
@@ -72,7 +70,7 @@ One container, one mount, no other services. The [compose file](deploy/compose.y
 
 ## Is it for you?
 
-I built sleeve for my own library and my own NAS. It's young, it has no release yet, and it fits my setup first. You're welcome to use it; keep a backup of your music, as you should anyway.
+I built sleeve for my own library and my own NAS. It's young, and it fits my setup first. You're welcome to use it; keep a backup of your music, as you should anyway.
 
 It leans on [MusicBrainz](https://musicbrainz.org), [AcoustID](https://acoustid.org) and the [Cover Art Archive](https://coverartarchive.org), which are free because people contribute. If sleeve asks about an album that isn't there, adding it helps the next person.
 

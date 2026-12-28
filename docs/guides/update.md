@@ -8,26 +8,24 @@ permalink: /guides/update/
 
 An update can't interrupt anything important: sleeve writes down every change before it starts, and finishes it after the restart. An import that was running continues.
 
+## A released image
+
+```shell
+docker compose pull && docker compose up -d
+```
+
+If you pinned a version in `.env`, change it first, for example to `SLEEVE_IMAGE=ghcr.io/spechtlabs/sleeve:v0.1.0`. The [releases](https://github.com/SpechtLabs/sleeve/releases) say what changed.
+
 ## An image you built
+
+With `SLEEVE_IMAGE=sleeve:local` in `.env`:
 
 ```shell
 cd sleeve && git pull
 docker build -f deploy/Dockerfile -t sleeve:local .
 ```
 
-On a NAS, copy it over as you did [when you installed it](install-synology.md). Then:
-
-```shell
-docker compose up -d
-```
-
-## A released image
-
-Once there are [releases](https://github.com/SpechtLabs/sleeve/releases), remove `SLEEVE_IMAGE` from `.env`, or set it to a version such as `ghcr.io/spechtlabs/sleeve:0.1.0`:
-
-```shell
-docker compose pull && docker compose up -d
-```
+Then run `docker compose up -d` next to your `compose.yaml`.
 
 ## After a change to `.env`
 
