@@ -100,6 +100,51 @@ func TestWriteKeepsAudio(t *testing.T) {
 	}
 }
 
+func TestFLACWithCoverFirst(t *testing.T) {
+	p := render(t, "a.flac", "-sample_fmt", "s16")
+	b, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pic := pictureBlock(cover(t))
+	bad := append([]byte("fLaC"), blockPicture, byte(len(pic)>>16), byte(len(pic)>>8), byte(len(pic)))
+	bad = append(append(bad, pic...), b[4:]...)
+	if err := os.WriteFile(p, bad, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := Read(p); err != nil || got.Title != "old" {
+		t.Errorf("read: %+v, %v", got, err)
+	}
+	if err := Write(p, "flac", full, nil); err != nil {
+		t.Fatal(err)
+	}
+	if b, err = os.ReadFile(p); err != nil || b[4] != blockStreamInfo {
+		t.Errorf("the first block is %d, %v", b[4], err)
+	}
+	if _, err := taglib.ReadTags(p); err != nil {
+		t.Errorf("TagLib still can't read it: %v", err)
+	}
+	set, err := ReadSet(p)
+	if err != nil || set.Title != full.Title || set.TrackTotal != 12 || len(set.ArtistIDs) != 2 {
+		t.Errorf("tags: %+v, %v", set, err)
+	}
+}
+
+func TestReadID3(t *testing.T) {
+	b := id3(full, nil)
+	empty := []byte("WOAF\x00\x00\x00\x00\x00\x00") // TagLib gives up here
+	b = append(b[:id3HeaderSize:id3HeaderSize], append(empty, b[id3HeaderSize:]...)...)
+	got := readID3(b)
+	if got[taglib.Title][0] != full.Title || got[taglib.Artist][0] != full.Artist || got[taglib.TrackNumber][0] != "3/12" {
+		t.Errorf("got %v", got)
+	}
+	for in, want := range map[string]string{"\x00Caf\xe9": "Café", "\x03Café\x00more": "Café", "\x02\x00A\x00B": "AB", "": ""} {
+		if s := id3Text([]byte(in)); s != want {
+			t.Errorf("id3Text(%q) = %q, want %q", in, s, want)
+		}
+	}
+}
+
 func TestBareMP3(t *testing.T) {
 	audio := bytes.Repeat([]byte{0xff, 0xfb, 0x90, 0x00, 1, 2, 3}, 100)
 	ape := make([]byte, 32)

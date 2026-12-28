@@ -236,15 +236,34 @@ func flacMD5(path string) string {
 		return ""
 	}
 	defer func() { _ = fd.Close() }()
-	head := make([]byte, 42)
-	if _, err := io.ReadFull(fd, head); err != nil || string(head[:4]) != "fLaC" {
+	head := make([]byte, 10)
+	if _, err := io.ReadFull(fd, head); err != nil {
 		return ""
 	}
-	sum := head[26:42]
-	if bytes.Equal(sum, make([]byte, 16)) {
+	start := int64(0)
+	if string(head[:3]) == "ID3" {
+		start = int64(10 + synchsafe(head[6:10]))
+	}
+	if _, err := fd.ReadAt(head[:4], start); err != nil || string(head[:4]) != "fLaC" {
 		return ""
 	}
-	return hex.EncodeToString(sum)
+	// The stream info should come first, but not every program knows that.
+	for at := start + 4; ; {
+		if _, err := fd.ReadAt(head[:4], at); err != nil {
+			return ""
+		}
+		if head[0]&0x7f == 0 {
+			sum := make([]byte, 16)
+			if _, err := fd.ReadAt(sum, at+4+18); err != nil || bytes.Equal(sum, make([]byte, 16)) {
+				return ""
+			}
+			return hex.EncodeToString(sum)
+		}
+		if head[0]&0x80 != 0 {
+			return ""
+		}
+		at += 4 + int64(head[1])<<16 + int64(head[2])<<8 + int64(head[3])
+	}
 }
 
 const (

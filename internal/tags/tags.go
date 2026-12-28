@@ -3,7 +3,11 @@
 package tags
 
 import (
+	"bytes"
 	"fmt"
+	"image"
+	_ "image/jpeg" // covers are JPEG
+	_ "image/png"  // some sources have PNG
 	"os"
 	"strconv"
 	"strings"
@@ -38,9 +42,9 @@ type Set struct {
 
 // Read returns the tags of a file. A file without tags gives empty ones.
 func Read(path string) (music.Tags, error) {
-	raw, err := taglib.ReadTags(path)
+	raw, err := fields(path)
 	if err != nil {
-		return music.Tags{}, fmt.Errorf("read tags: %w", err)
+		return music.Tags{}, err
 	}
 	get := func(key string) string {
 		if v := raw[key]; len(v) > 0 {
@@ -55,8 +59,91 @@ func Read(path string) (music.Tags, error) {
 	}, nil
 }
 
-// Cover returns the first embedded picture, or nil.
+// fields reads all tags as they are.
+func fields(path string) (map[string][]string, error) {
+	if b := wholeFLAC(path); b != nil {
+		out, _, err := readFLAC(b)
+		return out, err
+	}
+	raw, err := taglib.ReadTags(path)
+	if err != nil {
+		return nil, fmt.Errorf("read tags: %w", err)
+	}
+	if len(raw) == 0 {
+		if b, err := os.ReadFile(path); err == nil { //nolint:gosec // same file as above
+			return readID3(b), nil
+		}
+	}
+	return raw, nil
+}
+
+// wholeFLAC returns the content of a FLAC file, and nil for all others.
+func wholeFLAC(path string) []byte {
+	b, err := os.ReadFile(path) //nolint:gosec // the path comes from our own staging area
+	if err != nil {
+		return nil
+	}
+	if n := id3Length(b); n+4 > len(b) || string(b[n:n+4]) != "fLaC" {
+		return nil
+	}
+	return b
+}
+
+// jpegSize returns 0, 0 for anything that isn't an image.
+func jpegSize(img []byte) (width, height int) {
+	c, _, err := image.DecodeConfig(bytes.NewReader(img))
+	if err != nil {
+		return 0, 0
+	}
+	return c.Width, c.Height
+}
+
+// ReadSet returns the tags of a finished file.
+func ReadSet(path string) (*Set, error) {
+	raw, err := fields(path)
+	if err != nil {
+		return nil, err
+	}
+	get := func(key string) string {
+		if v := raw[key]; len(v) > 0 {
+			return v[0]
+		}
+		return ""
+	}
+	count := func(key, total string) (n, of int) {
+		n, of = number(get(key)), number(get(total))
+		if _, rest, ok := strings.Cut(get(key), "/"); ok {
+			of = number(rest)
+		}
+		return n, of
+	}
+	list := func(key string) []string {
+		if v := raw[key]; len(v) == 1 {
+			return strings.Split(v[0], "/")
+		}
+		return raw[key]
+	}
+	s := &Set{
+		Title: get(taglib.Title), Artist: get(taglib.Artist), AlbumArtist: get(taglib.AlbumArtist), Album: get(taglib.Album), Genre: get(taglib.Genre),
+		Year: get(taglib.Date), OriginalDate: get(taglib.OriginalDate), ReleaseDate: get(taglib.ReleaseDate), Recording: get(taglib.MusicBrainzTrackID),
+		ReleaseTrack: get(taglib.MusicBrainzReleaseTrackID), Release: get(taglib.MusicBrainzAlbumID), ReleaseGroup: get(taglib.MusicBrainzReleaseGroupID),
+		ArtistIDs: list(taglib.MusicBrainzArtistID), AlbumArtistIDs: list(taglib.MusicBrainzAlbumArtistID),
+	}
+	s.Track, s.TrackTotal = count(taglib.TrackNumber, "TRACKTOTAL")
+	s.Disc, s.DiscTotal = count(taglib.DiscNumber, "DISCTOTAL")
+	s.Year = s.Year[:min(4, len(s.Year))]
+	return s, nil
+}
+
+// Cover returns the front cover inside a file, or nil.
 func Cover(path string) []byte {
+	if b := wholeFLAC(path); b != nil {
+		_, img, err := readFLAC(b)
+		if err != nil {
+			return nil
+		}
+		return img
+	}
 	img, err := taglib.ReadImage(path)
 	if err != nil {
 		return nil
@@ -71,9 +158,7 @@ func Write(path, codec string, s *Set, cover []byte) error {
 		return writeMP3(path, s, cover)
 	}
 	if codec == "flac" {
-		if err := stripFLACPrefix(path); err != nil {
-			return err
-		}
+		return writeFLAC(path, s, cover)
 	}
 	for range 32 { // every picture of the source, however many there are
 		p, err := taglib.ReadProperties(path)
@@ -158,18 +243,4 @@ func number(s string) int {
 		return 0
 	}
 	return n
-}
-
-// stripFLACPrefix removes an ID3 tag in front of the FLAC data. Some rippers
-// put one there, and many players stumble over it.
-func stripFLACPrefix(path string) error {
-	b, err := os.ReadFile(path) //nolint:gosec // the path comes from our own staging area
-	if err != nil {
-		return fmt.Errorf("read file: %w", err)
-	}
-	n := id3Length(b)
-	if n == 0 || n+4 > len(b) || string(b[n:n+4]) != "fLaC" {
-		return nil
-	}
-	return rewrite(path, b[n:])
 }
