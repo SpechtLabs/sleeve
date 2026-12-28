@@ -53,3 +53,29 @@ func TestSameVersion(t *testing.T) {
 		}
 	}
 }
+
+func TestSameMix(t *testing.T) {
+	tests := []struct {
+		a, b string
+		want bool
+	}{
+		{"Song", "Song", true},
+		{"Song", "Song (Album Version)", true},
+		{"Song", "Song (Radio Edit)", true}, // the length tells these apart
+		{"Song (The K.M.F.D.M. Mix)", "Song (KMFDM remix)", true},
+		{"Song - Harbor Lights Remix", "Song (Harbor Light mix)", true},
+		{"Song", "Song (Bully Mix)", false},
+		{"Song (The Harbor Lights Version)", "Song", false},
+		{"Song (Harbor 65 Mix)", "Song (Harbor 65 Extended Mix)", false},
+		{"Song (Bully Mix)", "Song (Harbor Lights Mix)", false},
+		{"Remix My Heart", "Remix My Heart", true},
+	}
+	for _, tt := range tests {
+		if got := SameMix(tt.a, tt.b); got != tt.want {
+			t.Errorf("SameMix(%q, %q) = %v, want %v", tt.a, tt.b, got, tt.want)
+		}
+		if got := SameMix(tt.b, tt.a); got != tt.want {
+			t.Errorf("SameMix(%q, %q) = %v, want %v", tt.b, tt.a, got, tt.want)
+		}
+	}
+}

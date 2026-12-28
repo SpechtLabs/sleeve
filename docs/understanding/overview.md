@@ -10,7 +10,7 @@ permalink: /understanding/overview/
 sleeve looks for the strongest proof first.
 
 1. **The disc layout.** An untouched CD rip has exactly the track lengths of the CD, down to 1/75 of a second. If MusicBrainz knows that layout and the title agrees, there's little left to doubt.
-2. **The sound.** AcoustID recognizes recordings by fingerprint. People send in wrong tags, so one fingerprint often belongs to several mixes. When another of them fits the title of your file better, sleeve doesn't accept the match.
+2. **The sound.** AcoustID recognizes recordings by fingerprint. People send in wrong tags, so one fingerprint often belongs to several mixes. If a disc has the song in several mixes and your file names another one than the match, sleeve asks.
 3. **Names and lengths.** A title has to be the same version, live or studio, and the length may differ by a few seconds at most.
 
 An album goes in by itself when all of its files fit one release. If the evidence stops short of that, you get a question with up to three candidates.

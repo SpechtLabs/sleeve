@@ -15,6 +15,10 @@ var (
 	guests   = regexp.MustCompile(`(?i)\s*[(\[]?\b(feat|ft)\b\.?.*`)
 	plain    = regexp.MustCompile(`original mix|album version`)
 
+	// "(Somebody's Remix)" or " - Somebody's Remix" at the end of a title.
+	mixName   = regexp.MustCompile(`(?i)(?:[(\[]|\s[-–]\s)([^()\[\]]*?)\s*\b(?:remix|rmx|mix|version|edit|dub)\b`)
+	mixFiller = regexp.MustCompile(`(?i)\b(?:the|album|original|lp|studio|single|radio|main)\b`)
+
 	versionWords = map[string]*regexp.Regexp{
 		"live":         regexp.MustCompile(`\blive\b|unplugged|sessions?\b`),
 		"remix":        regexp.MustCompile(`remix|\brmx\b|\bmix\b|mashup|\bdub\b|bootleg|\bvip\b`),
@@ -131,4 +135,22 @@ func SameVersion(a, b string, ignore ...string) bool {
 		}
 	}
 	return true
+}
+
+const sameMixName = 0.85 // room for a typo, but not for "Extended"
+
+// SameMix reports whether two titles name the same mix. Similarity ignores
+// brackets, and to SameVersion one remix is like any other, but a single often
+// has the same song in five mixes.
+func SameMix(a, b string) bool {
+	x, y := mix(a), mix(b)
+	return x == y || x != "" && y != "" && ratio([]rune(x), []rune(y)) >= sameMixName
+}
+
+func mix(s string) string {
+	m := mixName.FindStringSubmatch(s)
+	if m == nil {
+		return ""
+	}
+	return Key(mixFiller.ReplaceAllString(m[1], ""))
 }

@@ -40,8 +40,8 @@ type Fit struct {
 	Acoustic bool               `json:"acoustic"` // AcoustID names this recording
 	Version  bool               `json:"version"`  // both studio, or both live, ...
 	OK       bool               `json:"ok"`
-	Rival    bool               `json:"rival"`   // the sound also belongs to a recording with a better title
-	Context  bool               `json:"context"` // accepted because the rest of the album fits
+	OtherMix bool               `json:"otherMix"` // the disc has the song in several mixes, and the file names another one
+	Context  bool               `json:"context"`  // accepted because the rest of the album fits
 }
 
 // Candidate is a release that a group might be.
@@ -361,6 +361,12 @@ func (m *Matcher) disc(files []*music.File, lengths []int, med *musicbrainz.Medi
 			cost[i][j] = 2
 		}
 	}
+	// A single often has one song in several mixes. Elsewhere "(EP Version)"
+	// in a title says nothing about which track it is.
+	songs := map[string]int{}
+	for i := range tracks {
+		songs[text.Core(tracks[i].Title)]++
+	}
 	for i, f := range files {
 		t, heard, no := title(f), m.heard(f), trackNo(f)
 		fits[i] = make([]*Fit, len(tracks))
@@ -368,6 +374,7 @@ func (m *Matcher) disc(files []*music.File, lengths []int, med *musicbrainz.Medi
 			x := &tracks[j]
 			fit := &Fit{Track: x, Medium: med.Position, Titles: text.Similarity(t, x.Title), Seconds: noLength, Acoustic: heard[x.Recording.ID]}
 			fit.Version = text.SameVersion(t, x.Title+" "+x.Recording.Disambiguation, "edit")
+			fit.OtherMix = t != "" && songs[text.Core(x.Title)] > 1 && !text.SameMix(t, x.Title)
 			c := 1.2 - 0.5*fit.Titles - 0.1
 			if x.Length > 0 {
 				fit.Seconds = abs(f.Duration - float64(x.Length)/1000)
@@ -382,6 +389,9 @@ func (m *Matcher) disc(files []*music.File, lengths []int, med *musicbrainz.Medi
 			if !fit.Version {
 				c += 0.1
 			}
+			if fit.OtherMix {
+				c += 0.2
+			}
 			cost[i][j], fits[i][j] = c, fit
 		}
 	}
@@ -390,7 +400,6 @@ func (m *Matcher) disc(files []*music.File, lengths []int, med *musicbrainz.Medi
 	for i, f := range files {
 		if j := places[i]; j < len(tracks) {
 			fit := fits[i][j]
-			fit.Rival = m.rival(f, fit)
 			fit.judge(f)
 			d.fits[i] = fit
 			d.ok += boolInt(fit.OK)
@@ -404,7 +413,7 @@ func (m *Matcher) disc(files []*music.File, lengths []int, med *musicbrainz.Medi
 		}
 		// An odd title is fine if the disc layout is the same, or if the
 		// recording and its length fit into an album that fits as a whole.
-		if !fit.OK && (d.toc && fit.Seconds <= 3 || enough && !fit.Rival && fit.Acoustic && fit.Seconds <= 1.5) {
+		if !fit.OK && (d.toc && fit.Seconds <= 3 || enough && !fit.OtherMix && fit.Acoustic && fit.Seconds <= 1.5) {
 			fit.OK, fit.Context = true, true
 		}
 		d.ok += boolInt(fit.OK)
@@ -413,29 +422,10 @@ func (m *Matcher) disc(files []*music.File, lengths []int, med *musicbrainz.Medi
 	return d
 }
 
-// rival says whether AcoustID names another recording that fits the title of
-// the file clearly better. One fingerprint often belongs to several mixes of
-// a song, because people send in files with wrong tags.
-func (m *Matcher) rival(f *music.File, fit *Fit) bool {
-	t := title(f)
-	if t == "" {
-		return false
-	}
-	for _, h := range m.Hits[f.SHA256] {
-		if h.Score < 0.8 || h.ID == fit.Track.Recording.ID || h.Duration > 0 && abs(h.Duration-f.Duration) > sameLengthSecs {
-			continue
-		}
-		if text.Similarity(t, h.Title) > fit.Titles+0.1 {
-			return true
-		}
-	}
-	return false
-}
-
 func (t *Fit) judge(f *music.File) {
 	known := t.Seconds < noLength
 	switch {
-	case t.Rival:
+	case t.OtherMix: // mixes of a song share fingerprints, because people send in wrong tags
 	case t.Acoustic && (!known || t.Seconds < 12) && (t.Titles >= 0.5 || f.Tags.Title == ""),
 		t.Titles >= 0.8 && t.Version && known && t.Seconds <= 4,
 		t.Titles >= 0.95 && t.Version && known && t.Seconds <= 6:
