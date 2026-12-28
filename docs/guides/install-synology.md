@@ -39,26 +39,17 @@ The third and fourth columns of `ls` are the numbers of the user and the group. 
 
 ## 3. Get the image
 
-Until the first release, build the image on a computer with Docker and copy it over. The DS923+ and most NAS models with an Intel or AMD processor need `linux/amd64`:
-
 ```shell
-git clone https://github.com/SpechtLabs/sleeve.git && cd sleeve
-docker buildx build --platform linux/amd64 -f deploy/Dockerfile -t sleeve:local --load .
-docker save sleeve:local | gzip | ssh you@nas 'cat > /tmp/sleeve.tar.gz'
+sudo /usr/local/bin/docker pull ghcr.io/spechtlabs/sleeve:latest
 ```
 
-Then, on the NAS:
-
-```shell
-sudo /usr/local/bin/docker load -i /tmp/sleeve.tar.gz && rm /tmp/sleeve.tar.gz
-```
+It works on Intel, AMD and ARM models. To stay on one version, set `SLEEVE_IMAGE=ghcr.io/spechtlabs/sleeve:v0.1.0` in the next step; the tag begins with a `v`.
 
 ## 4. Write the settings
 
 Copy [compose.yaml](https://github.com/SpechtLabs/sleeve/blob/main/deploy/compose.yaml) to `/volume1/docker/sleeve/` and create `.env` next to it:
 
 ```shell
-SLEEVE_IMAGE=sleeve:local
 SLEEVE_UID=1026
 SLEEVE_GID=100
 SLEEVE_ACOUSTID_KEY=your-key

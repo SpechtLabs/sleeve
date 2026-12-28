@@ -6,18 +6,9 @@ createTime: 2026/10/05 12:00:00
 permalink: /getting-started/quick-start/
 ---
 
-In this tutorial you run sleeve on your own computer, drop an album on it, answer a question and take a decision back. It takes about ten minutes, most of which is the first build. Your real library isn't involved.
+In this tutorial you run sleeve on your own computer, drop an album on it, answer a question and take a decision back. It takes about ten minutes. Your real library isn't involved.
 
-You need [Docker](https://docs.docker.com/get-started/get-docker/), git and one album as files: a CD you ripped, or a folder of MP3s.
-
-## Build it
-
-sleeve has no release yet, so you build the image yourself:
-
-```shell
-git clone https://github.com/SpechtLabs/sleeve.git && cd sleeve
-docker build -f deploy/Dockerfile -t sleeve .
-```
+You need [Docker](https://docs.docker.com/get-started/get-docker/), and one album as files: a CD you ripped, or a folder of MP3s.
 
 ## Start it
 
@@ -28,7 +19,7 @@ mkdir -p ~/sleeve-try/media ~/sleeve-try/data && cd ~/sleeve-try
 docker run --rm --name sleeve --user "$(id -u):$(id -g)" \
   -p 127.0.0.1:8337:8337 \
   -v "$PWD/media:/media" -v "$PWD/data:/data" \
-  sleeve
+  ghcr.io/spechtlabs/sleeve:latest
 ```
 
 After a few seconds you see two lines like these:

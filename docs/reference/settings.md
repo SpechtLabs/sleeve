@@ -14,7 +14,7 @@ sleeve reads environment variables. With `compose.yaml` they go into the `.env` 
 | -------- | ------- | ------- |
 | `SLEEVE_UID`, `SLEEVE_GID` | none, required | Numbers of the user and group that own the music |
 | `SLEEVE_MEDIA` | `/volume1/Media` | Folder on the server that holds `Music/` and `.sleeve/` |
-| `SLEEVE_IMAGE` | `ghcr.io/spechtlabs/sleeve:latest` | The image. There's no published one before the first release |
+| `SLEEVE_IMAGE` | `ghcr.io/spechtlabs/sleeve:latest` | The image. `:v0.1.0` instead of `:latest` pins a version |
 | `TZ` | `Europe/Berlin` | Time zone |
 
 These belong to `compose.yaml` and not to sleeve itself.
