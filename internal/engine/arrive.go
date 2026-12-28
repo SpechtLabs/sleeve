@@ -142,8 +142,8 @@ func (e *Engine) Abandon(ctx context.Context, drop int64) error {
 		if st, err := os.Stat(r.Disk); err == nil {
 			size = st.Size()
 		}
-		rel := e.toAttic(c, r.Disk, r.Path, "discarded", strings.TrimSuffix(path.Base(r.Path), path.Ext(r.Path)), size)
-		c.Settled = append(c.Settled, store.Settled{ID: r.ID, State: store.FileAttic, Note: "discarded", Result: rel})
+		rel := e.toAttic(c, r.Disk, r.Path, whyDiscarded, strings.TrimSuffix(path.Base(r.Path), path.Ext(r.Path)), size)
+		c.Settled = append(c.Settled, store.Settled{ID: r.ID, State: store.FileAttic, Note: whyDiscarded, Result: rel})
 	}
 	if len(c.Moves) > 0 {
 		if err := e.apply(ctx, c); err != nil {

@@ -214,6 +214,9 @@ func makeDir(p string) error {
 	return nil
 }
 
+// whyDiscarded marks files that you put aside yourself.
+const whyDiscarded = "discarded"
+
 // CanUndo says whether taking a change back would do anything.
 func CanUndo(c *store.Change) bool {
 	if c.State != store.ChangeDone || c.Undone > 0 || c.Kind == KindUndo {
@@ -229,6 +232,9 @@ func isMusic(a store.AtticEntry) bool { return a.Why != "not-music" }
 func (e *Engine) undoAside(ctx context.Context, c *store.Change) error {
 	if !CanUndo(c) {
 		return errNoUndo
+	}
+	if done, err := e.reopen(ctx, c); done || err != nil {
+		return err
 	}
 	var paths []string
 	for _, a := range c.Attic {
@@ -246,4 +252,52 @@ func (e *Engine) undoAside(ctx context.Context, c *store.Change) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	return e.apply(ctx, &store.Change{Kind: KindUndo, DropID: c.DropID, Title: c.Title, Dir: c.Dir, Undoes: c.ID})
+}
+
+// reopen takes back the answer "put it aside": the files return to their drop
+// and the question is open again, with everything sleeve knew about it. It
+// reports false if there was no question, or if a file has left the attic.
+func (e *Engine) reopen(ctx context.Context, c *store.Change) (bool, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	now, err := e.DB.Change(ctx, c.ID) // nobody else can change it from here on
+	if err != nil {
+		return false, err
+	}
+	if now == nil || !CanUndo(now) {
+		return false, errNoUndo
+	}
+	attic, err := e.DB.Attic(ctx)
+	if err != nil {
+		return false, err
+	}
+	rows, err := e.DB.FilesOf(ctx, c.DropID)
+	if err != nil {
+		return false, err
+	}
+	u := &store.Change{Kind: KindUndo, DropID: c.DropID, Title: c.Title, Dir: c.Dir, Undoes: c.ID, Emptied: c.Attic}
+	for _, a := range c.Attic {
+		if a.Why != whyDiscarded || !slices.ContainsFunc(attic, func(x store.AtticEntry) bool { return x.Path == a.Path }) {
+			return false, nil
+		}
+		i := slices.IndexFunc(rows, func(r *store.File) bool { return r.State == store.FileAttic && r.Result == a.Path })
+		if i < 0 || rows[i].QuestionID == 0 || (u.Reopens > 0 && u.Reopens != rows[i].QuestionID) {
+			return false, nil
+		}
+		u.Reopens = rows[i].QuestionID
+		u.Moves = append(u.Moves, store.Move{From: e.AtticPath(a.Path), To: rows[i].Disk, Size: a.Size})
+		u.Settled = append(u.Settled, store.Settled{ID: rows[i].ID, State: store.FileAsked})
+	}
+	q, err := e.DB.Question(ctx, u.Reopens)
+	if err != nil || q == nil {
+		return false, err
+	}
+	for i := range u.Settled {
+		u.Settled[i].Note = q.Why
+	}
+	if err := e.apply(ctx, u); err != nil {
+		return false, err
+	}
+	e.Events.Send(Event{Kind: "inbox", Drop: c.DropID})
+	return true, nil
 }

@@ -380,8 +380,8 @@ func (e *Engine) answer(ctx context.Context, d *store.Drop, q *store.Question, a
 		defer e.mu.Unlock()
 		c := &store.Change{Kind: KindAside, DropID: d.ID, Title: q.Title, Evidence: []string{"You put it aside"}}
 		for i, r := range rows {
-			rel := e.toAttic(c, r.Disk, r.Path, "discarded", nameOf(files[i]), files[i].Size)
-			c.Settled = append(c.Settled, store.Settled{ID: r.ID, State: store.FileAttic, Note: "discarded", Result: rel})
+			rel := e.toAttic(c, r.Disk, r.Path, whyDiscarded, nameOf(files[i]), files[i].Size)
+			c.Settled = append(c.Settled, store.Settled{ID: r.ID, State: store.FileAttic, Note: whyDiscarded, Result: rel})
 		}
 		return e.apply(ctx, c)
 	}

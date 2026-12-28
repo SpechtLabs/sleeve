@@ -359,6 +359,9 @@ func TestDiscardAndRestore(t *testing.T) {
 	if err := b.e.Undo(t.Context(), changes[0].ID); err != nil || len(b.questions()) != 1 || len(b.attic()) != 0 {
 		t.Fatalf("undo: %v, %d questions, attic %v", err, len(b.questions()), b.attic())
 	}
+	if back := b.questions()[0]; back.ID != qs[0].ID || back.Why != qs[0].Why || string(back.Body) != string(qs[0].Body) {
+		t.Errorf("undo asked something else: %+v, before %+v", back, qs[0])
+	}
 	if err := b.e.Undo(t.Context(), changes[0].ID); !errors.Is(err, errNoUndo) {
 		t.Errorf("undone twice: %v", err)
 	}

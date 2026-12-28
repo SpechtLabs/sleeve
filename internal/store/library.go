@@ -62,6 +62,7 @@ type Change struct {
 	ID      int64     `json:"id"`
 	DropID  int64     `json:"drop"`
 	Undoes  int64     `json:"undoes,omitempty"`
+	Reopens int64     `json:"reopens,omitempty"` // a question that's open again after this
 	Created int64     `json:"created"`
 	Undone  int64     `json:"undone"`
 }
@@ -122,6 +123,11 @@ func (s *Store) FinishChange(ctx context.Context, c *Change) error {
 		}
 		for _, f := range c.Settled {
 			if _, err := tx.ExecContext(ctx, `UPDATE files SET state = ?, note = ?, result = ? WHERE id = ?`, f.State, f.Note, f.Result, f.ID); err != nil {
+				return err
+			}
+		}
+		if c.Reopens > 0 {
+			if _, err := tx.ExecContext(ctx, `UPDATE questions SET state = 'open', answer = '', answered = 0 WHERE id = ?`, c.Reopens); err != nil {
 				return err
 			}
 		}
