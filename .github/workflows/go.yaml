@@ -31,7 +31,7 @@ env:
   # of its own subset. A workflow added later that sets up mise for the same
   # jobs should use the same list (sigil's go.yaml has a lint step that
   # checks every workflow agrees).
-  MISE_TOOLS: go golangci-lint yamllint actionlint shellcheck goreleaser
+  MISE_TOOLS: go golangci-lint yamllint actionlint shellcheck goreleaser bun
 
 jobs:
   lint:
