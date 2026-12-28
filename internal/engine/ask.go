@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"path"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/spechtlabs/sleeve/internal/acoustid"
@@ -140,7 +142,29 @@ func summary(c *match.Candidate, g *match.Group) candidateInfo {
 	return info
 }
 
+// alreadyAsked drops the second copy of files that wait in the inbox already.
+func (e *Engine) alreadyAsked(ctx context.Context, rows []*store.File) (bool, error) {
+	for _, r := range rows {
+		if twin, err := e.DB.IsAsked(ctx, r.SHA256, r.ID); err != nil || !twin {
+			return false, err
+		}
+	}
+	for _, r := range rows {
+		r.State, r.Note = store.FileKnown, "waiting"
+	}
+	if err := e.DB.SetFiles(ctx, rows...); err != nil {
+		return false, err
+	}
+	for _, r := range rows {
+		_ = os.Remove(r.Disk) // the same bytes wait in the other drop
+	}
+	return true, nil
+}
+
 func (e *Engine) ask(ctx context.Context, d *store.Drop, q *question, rows []*store.File, files []*music.File) error {
+	if done, err := e.alreadyAsked(ctx, rows); done || err != nil {
+		return err
+	}
 	for i, f := range files {
 		q.Files = append(q.Files, askedFile{
 			ID: rows[i].ID, Path: rows[i].Path, Codec: f.Codec, Error: f.Error, Flags: f.Flags, Tags: f.Tags, Guess: suggest(f),
@@ -270,8 +294,8 @@ func (e *Engine) Answer(ctx context.Context, id int64, a *Answer) error {
 		return err
 	}
 	if len(a.Files) > 0 {
-		for i := len(rows) - 1; i >= 0; i-- {
-			if !slices.Contains(a.Files, rows[i].ID) {
+		for i, row := range slices.Backward(rows) {
+			if !slices.Contains(a.Files, row.ID) {
 				rows, files = slices.Delete(rows, i, i+1), slices.Delete(files, i, i+1)
 			}
 		}
@@ -425,7 +449,7 @@ func (e *Engine) answerReplace(ctx context.Context, d *store.Drop, q *store.Ques
 	if len(old) == 0 {
 		return e.newAlbum(ctx, d, items)
 	}
-	return e.replace(ctx, d, body.Existing.Dir, old, items, KindReplaced)
+	return e.replace(ctx, d, old, items)
 }
 
 // answerTags files music under names that a person typed or confirmed.
@@ -507,10 +531,9 @@ func number(items []*item, a *Answer) {
 }
 
 func discOf(p string) int {
-	for _, part := range strings.Split(path.Dir(p), "/") {
-		if discDir.MatchString(part) {
-			n := 0
-			if _, err := fmt.Sscanf(strings.TrimLeft(strings.ToLower(part), "discdk _-"), "%d", &n); err == nil && n > 0 && n < 100 {
+	for part := range strings.SplitSeq(path.Dir(p), "/") {
+		if m := discDir.FindStringSubmatch(part); m != nil {
+			if n, err := strconv.Atoi(m[2]); err == nil && n > 0 && n < 100 {
 				return n
 			}
 		}

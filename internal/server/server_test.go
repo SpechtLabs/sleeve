@@ -1,0 +1,133 @@
+package server_test
+
+import (
+	"encoding/json"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/spechtlabs/sleeve/internal/acoustid"
+	"github.com/spechtlabs/sleeve/internal/cover"
+	"github.com/spechtlabs/sleeve/internal/engine"
+	"github.com/spechtlabs/sleeve/internal/musicbrainz"
+	"github.com/spechtlabs/sleeve/internal/server"
+	"github.com/spechtlabs/sleeve/internal/store"
+)
+
+func start(t *testing.T, users ...string) string {
+	t.Helper()
+	root := t.TempDir()
+	db, err := store.Open(t.Context(), filepath.Join(root, "sleeve.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	e, err := engine.New(engine.Config{Library: filepath.Join(root, "Music"), Work: filepath.Join(root, "work"), Workers: 1}, db,
+		musicbrainz.New(db, "test", musicbrainz.Offline()), acoustid.New(db, ""), cover.New(db, "test", true), slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := server.New(server.Config{Users: users, Version: "test"}, e, http.NotFoundHandler(), slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(h)
+	t.Cleanup(srv.Close)
+	return srv.URL
+}
+
+func ask(t *testing.T, method, url, body string, header ...string) (int, string) {
+	t.Helper()
+	r, err := http.NewRequestWithContext(t.Context(), method, url, strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < len(header); i += 2 {
+		r.Header.Set(header[i], header[i+1])
+	}
+	resp, err := http.DefaultClient.Do(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	b, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return resp.StatusCode, string(b)
+}
+
+func TestOnlyKnownUsers(t *testing.T) {
+	url := start(t, "ines@example.com")
+	if code, _ := ask(t, "GET", url+"/api/state", ""); code != http.StatusForbidden {
+		t.Errorf("without a user: %d", code)
+	}
+	if code, _ := ask(t, "GET", url+"/api/state", "", "Tailscale-User-Login", "someone@example.com"); code != http.StatusForbidden {
+		t.Errorf("a stranger: %d", code)
+	}
+	if code, _ := ask(t, "GET", url+"/api/state", "", "Tailscale-User-Login", "ines@example.com"); code != http.StatusOK {
+		t.Errorf("the owner: %d", code)
+	}
+	if code, _ := ask(t, "GET", url+"/healthz", ""); code != http.StatusOK {
+		t.Errorf("health: %d", code)
+	}
+}
+
+func TestOtherSitesCannotAct(t *testing.T) {
+	url := start(t)
+	if code, _ := ask(t, "POST", url+"/api/attic/delete", `{"paths":[]}`, "Sec-Fetch-Site", "cross-site", "Origin", "https://evil.example"); code != http.StatusForbidden {
+		t.Errorf("a request from another site: %d", code)
+	}
+	if code, body := ask(t, "POST", url+"/api/attic/delete", `{"paths":[]}`, "Sec-Fetch-Site", "same-origin"); code != http.StatusOK {
+		t.Errorf("our own page: %d %s", code, body)
+	}
+}
+
+func TestUpload(t *testing.T) {
+	url := start(t)
+	code, body := ask(t, "POST", url+"/api/drops", `{"name":"Rip","files":[{"path":"Rip/a.flac","size":3}]}`)
+	var made struct {
+		ID   int64    `json:"id"`
+		Have []string `json:"have"`
+	}
+	if err := json.Unmarshal([]byte(body), &made); err != nil || code != http.StatusOK || made.ID == 0 || made.Have == nil {
+		t.Fatalf("announce: %d %s", code, body)
+	}
+	if code, body := ask(t, "PUT", url+"/api/drops/1/file?path=Rip/a.flac", "abc"); code != http.StatusNoContent {
+		t.Fatalf("send: %d %s", code, body)
+	}
+	if code, body := ask(t, "PUT", url+"/api/drops/1/file?path=../a.flac", "abc"); code != http.StatusConflict {
+		t.Errorf("outside: %d %s", code, body)
+	}
+	if code, body := ask(t, "POST", url+"/api/drops/1/complete", ""); code != http.StatusNoContent {
+		t.Fatalf("complete: %d %s", code, body)
+	}
+	if code, _ := ask(t, "PUT", url+"/api/drops/1/file?path=Rip/b.flac", "abc"); code != http.StatusConflict {
+		t.Errorf("after the end: %d", code)
+	}
+	if code, body := ask(t, "GET", url+"/api/state", ""); code != http.StatusOK || !strings.Contains(body, `"state":"waiting"`) {
+		t.Errorf("state: %d %s", code, body)
+	}
+}
+
+func TestFilesOnTheServerStayPrivate(t *testing.T) {
+	url := start(t)
+	for _, q := range []string{"audio?track=../sleeve.db", "audio?attic=../../sleeve.db", "audio?file=1", "cover?dir=..", "cover?dir=/etc", "audio"} {
+		if code, _ := ask(t, "GET", url+"/api/"+q, ""); code != http.StatusNotFound {
+			t.Errorf("%s: %d", q, code)
+		}
+	}
+}
+
+func TestListsAreNeverNull(t *testing.T) {
+	url := start(t)
+	for _, p := range []string{"inbox", "rules", "history", "attic", "rules/preview?pattern=abc", "history?q=a%25b"} {
+		if code, body := ask(t, "GET", url+"/api/"+p, ""); code != http.StatusOK || strings.TrimSpace(body) != "[]" {
+			t.Errorf("%s: %d %s", p, code, body)
+		}
+	}
+}

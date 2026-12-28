@@ -5,7 +5,6 @@ package cover
 import (
 	"bytes"
 	"context"
-	"errors"
 	"fmt"
 	"image"
 	"image/jpeg"
@@ -109,7 +108,7 @@ func (c *Client) once(ctx context.Context, url string) (img []byte, again bool, 
 	case resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusBadRequest:
 		return nil, false, nil
 	case resp.StatusCode != http.StatusOK:
-		return nil, resp.StatusCode >= 500 || resp.StatusCode == http.StatusTooManyRequests, errors.New(resp.Status)
+		return nil, resp.StatusCode >= 500 || resp.StatusCode == http.StatusTooManyRequests, fmt.Errorf("the Cover Art Archive answered %s", resp.Status)
 	}
 	img, err = io.ReadAll(io.LimitReader(resp.Body, maxBytes))
 	return img, true, err

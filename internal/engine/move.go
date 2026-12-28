@@ -26,6 +26,7 @@ const (
 var (
 	errOccupied = errors.New("there is already a file with this name")
 	errLater    = errors.New("a later change touched the same files; undo that one first")
+	errNoUndo   = errors.New("this change can't be undone")
 	errGone     = errors.New("a file isn't where sleeve left it")
 )
 
@@ -136,7 +137,7 @@ func (e *Engine) Undo(ctx context.Context, id int64) error {
 		return err
 	}
 	if c == nil || c.State != store.ChangeDone || c.Undone > 0 || c.Kind == KindUndo {
-		return errors.New("this change can't be undone")
+		return errNoUndo
 	}
 	u := &store.Change{Kind: KindUndo, DropID: c.DropID, Title: c.Title, Dir: c.Dir, Undoes: c.ID}
 	for i := range c.Added {

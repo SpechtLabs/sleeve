@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"time"
 )
@@ -207,6 +206,11 @@ func (s *Store) Totals(ctx context.Context) (inbox, songs, atticFiles int, attic
 	return inbox, songs, atticFiles, atticBytes, err
 }
 
+// Songs counts the library.
+func (s *Store) Songs(ctx context.Context) (n int, err error) {
+	return n, s.db.QueryRowContext(ctx, `SELECT count(*) FROM tracks`).Scan(&n)
+}
+
 // HideGap keeps an incomplete album off the list, or puts it back on.
 func (s *Store) HideGap(ctx context.Context, release string, hide bool) error {
 	stmt := `DELETE FROM hidden_gaps WHERE release = ?`
@@ -233,6 +237,13 @@ func (s *Store) HiddenGaps(ctx context.Context) (map[string]bool, error) {
 		out[id] = true
 	}
 	return out, rows.Err()
+}
+
+// IsAsked says whether another file with the same bytes waits in the inbox.
+func (s *Store) IsAsked(ctx context.Context, sha256 string, except int64) (bool, error) {
+	var n int
+	err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM files WHERE state = 'asked' AND sha256 = ? AND sha256 <> '' AND id <> ?`, sha256, except).Scan(&n)
+	return n > 0, err
 }
 
 // CountFiles counts the files of a drop by state.
@@ -352,9 +363,6 @@ func (s *Store) DeleteRule(ctx context.Context, id int64) error {
 // Backup writes a consistent copy of the database to path, which must not
 // exist yet.
 func (s *Store) Backup(ctx context.Context, path string) error {
-	if path == "" {
-		return errors.New("no backup path")
-	}
 	_, err := s.db.ExecContext(ctx, `VACUUM INTO ?`, path)
 	return err
 }

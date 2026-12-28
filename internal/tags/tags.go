@@ -70,7 +70,7 @@ func fields(path string) (map[string][]string, error) {
 		return nil, fmt.Errorf("read tags: %w", err)
 	}
 	if len(raw) == 0 {
-		if b, err := os.ReadFile(path); err == nil { //nolint:gosec // same file as above
+		if b, err := os.ReadFile(path); err == nil {
 			return readID3(b), nil
 		}
 	}
@@ -79,7 +79,7 @@ func fields(path string) (map[string][]string, error) {
 
 // wholeFLAC returns the content of a FLAC file, and nil for all others.
 func wholeFLAC(path string) []byte {
-	b, err := os.ReadFile(path) //nolint:gosec // the path comes from our own staging area
+	b, err := os.ReadFile(path)
 	if err != nil {
 		return nil
 	}

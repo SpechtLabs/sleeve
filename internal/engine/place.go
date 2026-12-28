@@ -25,7 +25,7 @@ import (
 const WhyReplace = "replace"
 
 // place brings every decision into the library, the attic or the inbox.
-func (e *Engine) place(ctx context.Context, d *store.Drop, m *match.Matcher, rows []*store.File, ds []*match.Decision) error {
+func (e *Engine) place(ctx context.Context, d *store.Drop, rows []*store.File, ds []*match.Decision) error {
 	row := map[*music.File]*store.File{}
 	for i, x := range ds {
 		row[x.File] = rows[i]
@@ -178,7 +178,7 @@ func (e *Engine) album(ctx context.Context, d *store.Drop, items []*item) error 
 	case better+unsure == 0: // nothing new, except maybe songs that were missing
 		return e.fill(ctx, d, dir, old, gaps, pairs)
 	case unsure == 0 && worse == 0 && len(uncovered) == 0:
-		return e.replace(ctx, d, dir, old, items, KindReplaced)
+		return e.replace(ctx, d, old, items)
 	default:
 		return e.askReplace(ctx, d, r, dir, old, items)
 	}
@@ -225,7 +225,7 @@ func (e *Engine) sameAlbum(ctx context.Context, items []*item) (string, []*store
 // folder doesn't have, uncovered are songs the drop doesn't have.
 func compareAlbum(items []*item, old []*store.Track) (pairs []pair, gaps []*item, uncovered []*store.Track) {
 	used := map[*store.Track]bool{}
-	find := func(it *item, fits func(*store.Track) bool) *store.Track {
+	find := func(fits func(*store.Track) bool) *store.Track {
 		for _, t := range old {
 			if !used[t] && fits(t) {
 				used[t] = true
@@ -235,16 +235,16 @@ func compareAlbum(items []*item, old []*store.Track) (pairs []pair, gaps []*item
 		return nil
 	}
 	for _, it := range items {
-		t := find(it, func(t *store.Track) bool {
+		t := find(func(t *store.Track) bool {
 			return t.Tags.Release == it.release.ID && t.Tags.Disc == it.fit.Medium && t.Tags.Track == it.fit.Track.Position
 		})
 		if t == nil {
-			t = find(it, func(t *store.Track) bool {
+			t = find(func(t *store.Track) bool {
 				return t.Tags.Recording != "" && t.Tags.Recording == it.fit.Track.Recording.ID && match.SameRecording(it.file, &t.File)
 			})
 		}
 		if t == nil {
-			t = find(it, func(t *store.Track) bool {
+			t = find(func(t *store.Track) bool {
 				return t.Tags.Track == it.fit.Track.Position && match.SameRecording(it.file, &t.File)
 			})
 		}
@@ -402,9 +402,9 @@ func (e *Engine) occupied(ctx context.Context, rel string) bool {
 }
 
 // replace swaps a whole album for a better copy.
-func (e *Engine) replace(ctx context.Context, d *store.Drop, dir string, old []*store.Track, items []*item, kind string) error {
+func (e *Engine) replace(ctx context.Context, d *store.Drop, old []*store.Track, items []*item) error {
 	r := items[0].release
-	c := &store.Change{Kind: kind, DropID: d.ID, Evidence: append(slices.Clone(items[0].evidence), "Better than the copy you had: "+quality(items[0].file)+" instead of "+quality(&old[0].File))}
+	c := &store.Change{Kind: KindReplaced, DropID: d.ID, Evidence: append(slices.Clone(items[0].evidence), "Better than the copy you had: "+quality(items[0].file)+" instead of "+quality(&old[0].File))}
 	for _, t := range old {
 		e.toAttic(c, e.LibraryPath(t.Path), t.Path, "replaced", t.Tags.Artist+" - "+t.Tags.Title, t.File.Size)
 		c.Removed = append(c.Removed, *t)
@@ -519,11 +519,14 @@ func (e *Engine) copies(ctx context.Context, d *store.Drop, ds []*match.Decision
 // junkGenre are words that say nothing.
 var junkGenre = regexp.MustCompile(`(?i)^(other|unknown|misc.*|default|none|genre|\W*|\d+|\(\d+\))$`)
 
+// hyphenGenre is how some rippers write two words, as in Alternative-Rock.
+var hyphenGenre = regexp.MustCompile(`(?i)^(\w{4,})-(rock|metal|punk|pop)$`)
+
 func commonGenre(files []*music.File) string {
 	count := map[string]int{}
 	for _, f := range files {
 		if g := strings.TrimSpace(f.Tags.Genre); !junkGenre.MatchString(g) {
-			count[library.Text(g)]++
+			count[library.Text(hyphenGenre.ReplaceAllString(g, "$1 $2"))]++
 		}
 	}
 	best := ""

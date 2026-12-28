@@ -178,7 +178,7 @@ func readExpected(t *testing.T, name string) []expected {
 		t.Fatal(err)
 	}
 	var out []expected
-	for _, l := range strings.Split(strings.TrimSpace(string(raw)), "\n") {
+	for l := range strings.SplitSeq(strings.TrimSpace(string(raw)), "\n") {
 		var e expected
 		if err := json.Unmarshal([]byte(l), &e); err != nil {
 			t.Fatal(err)

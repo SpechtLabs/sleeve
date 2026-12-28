@@ -1,7 +1,10 @@
 // Package music holds the types that the rest of sleeve talks about.
 package music
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // Tags are the fields sleeve reads from a dropped file. They're hints, never
 // proof.
@@ -61,12 +64,7 @@ type File struct {
 
 // Has reports whether the file carries a flag.
 func (f *File) Has(flag string) bool {
-	for _, x := range f.Flags {
-		if x == flag {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(f.Flags, flag)
 }
 
 // Damaged reports whether audio is missing or unreadable.

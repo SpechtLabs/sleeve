@@ -312,7 +312,7 @@ func quality(a, b *music.File) int {
 	if d := grade(a) - grade(b); d != 0 {
 		return d
 	}
-	if d := cmp.Compare(weighted(a), weighted(b)); d != 0 && !(a.Lossless() && b.Lossless()) {
+	if d := cmp.Compare(weighted(a), weighted(b)); d != 0 && (!a.Lossless() || !b.Lossless()) {
 		return d
 	}
 	if a.Lossless() && b.Lossless() {

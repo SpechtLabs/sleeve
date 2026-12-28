@@ -146,17 +146,17 @@ func TestReadID3(t *testing.T) {
 }
 
 func TestBareMP3(t *testing.T) {
-	audio := bytes.Repeat([]byte{0xff, 0xfb, 0x90, 0x00, 1, 2, 3}, 100)
+	sound := bytes.Repeat([]byte{0xff, 0xfb, 0x90, 0x00, 1, 2, 3}, 100)
 	ape := make([]byte, 32)
 	copy(ape, "APETAGEX")
 	binary.LittleEndian.PutUint32(ape[12:], 32+5)
 	file := append(id3(&Set{Title: "x"}, nil), id3(&Set{Title: "second tag"}, nil)...)
-	file = append(file, audio...)
+	file = append(file, sound...)
 	file = append(file, "items"...)
 	file = append(file, ape...)
 	file = append(file, append([]byte("TAG"), make([]byte, 125)...)...)
-	if got := bareMP3(file); !bytes.Equal(got, audio) {
-		t.Errorf("%d bytes are left, want %d", len(got), len(audio))
+	if got := bareMP3(file); !bytes.Equal(got, sound) {
+		t.Errorf("%d bytes are left, want %d", len(got), len(sound))
 	}
 }
 

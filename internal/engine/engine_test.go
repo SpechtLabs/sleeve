@@ -30,7 +30,7 @@ const (
 	songs4    = 4
 )
 
-var titles = []string{"Tidewrack", "Slow Harbour", "Paper Lantern", "Last Ferry"}
+var titles = []string{"Tidewrack", "Slow Water", "Paper Lantern", "Last Ferry"}
 
 func recordingID(n int) string { return fmt.Sprintf("44444444-4444-4444-8444-%012d", n) }
 
@@ -235,7 +235,7 @@ func TestAlbumThenTheSameAgain(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if set.Title != "Slow Harbour" || set.Release != releaseID || set.Track != 2 || set.TrackTotal != songs4 || set.AlbumArtist != "Odile Marrow" || set.Year != "2019" {
+	if set.Title != "Slow Water" || set.Release != releaseID || set.Track != 2 || set.TrackTotal != songs4 || set.AlbumArtist != "Odile Marrow" || set.Year != "2019" {
 		t.Errorf("wrong tags: %+v", set)
 	}
 
@@ -331,7 +331,12 @@ func TestUnknownCoverAsksOnceAndARuleAnswersTheRest(t *testing.T) {
 
 func TestDiscardAndRestore(t *testing.T) {
 	b := newBench(t)
-	b.drop(b.song("What Is This.mp3", 7, 14, "", "", ""))
+	p := b.song("What Is This.mp3", 7, 14, "", "", "")
+	b.drop(p)
+	again := b.drop(p)
+	if n := b.count(again); n[store.FileKnown] != 1 {
+		t.Errorf("the same file while it's waiting: %v", n)
+	}
 	qs := b.questions()
 	if len(qs) != 1 {
 		t.Fatalf("%d questions", len(qs))

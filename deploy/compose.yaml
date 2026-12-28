@@ -1,0 +1,43 @@
+# sleeve on a Synology NAS. Copy it to /volume1/docker/sleeve/, create the
+# folder data/ next to it, fill in .env, and start it with
+# `docker compose up -d`.
+#
+# .env:
+#   SLEEVE_UID=1026            the owner of the music (`id` on the NAS)
+#   SLEEVE_GID=100
+#   SLEEVE_ACOUSTID_KEY=…      free, from https://acoustid.org/new-application
+#   SLEEVE_USERS=…             Tailscale logins that may use the page
+#   SLEEVE_ORIGINS=…           the address you open, https://….ts.net
+#   SLEEVE_JELLYFIN_KEY=…      Jellyfin > Dashboard > API keys
+services:
+  sleeve:
+    image: ${SLEEVE_IMAGE:-ghcr.io/spechtlabs/sleeve:latest}
+    container_name: sleeve
+    restart: unless-stopped
+    user: "${SLEEVE_UID:?the owner of the music}:${SLEEVE_GID:?the group of the music}"
+    # Only this machine can connect. Tailscale Serve passes requests on and
+    # says who is asking; anybody who reaches the port directly could claim to
+    # be you.
+    ports:
+      - "127.0.0.1:8337:8337"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      # One mount for the library and sleeve's own folder: a rename can't
+      # cross mounts, and sleeve refuses to start if it has to.
+      - /volume1/Media:/media
+      # The database. Never put it on a network share.
+      - ./data:/data
+    environment:
+      TZ: ${TZ:-Europe/Berlin}
+      SLEEVE_ACOUSTID_KEY: ${SLEEVE_ACOUSTID_KEY:-}
+      SLEEVE_USERS: ${SLEEVE_USERS:-}
+      SLEEVE_ORIGINS: ${SLEEVE_ORIGINS:-}
+      SLEEVE_JELLYFIN_URL: ${SLEEVE_JELLYFIN_URL:-http://host.docker.internal:8096}
+      SLEEVE_JELLYFIN_KEY: ${SLEEVE_JELLYFIN_KEY:-}
+      SLEEVE_JELLYFIN_PATH: ${SLEEVE_JELLYFIN_PATH:-/data/media/Music}
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]

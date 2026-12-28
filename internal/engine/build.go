@@ -22,7 +22,7 @@ import (
 )
 
 var (
-	discDir   = regexp.MustCompile(`(?i)^(cd|disc|disk)[ _-]*\d+|^(flac|mp3)$`)
+	discDir   = regexp.MustCompile(`(?i)^(cd|disc|disk)[ _-]*(\d+)|^(flac|mp3)$`)
 	coverName = regexp.MustCompile(`(?i)^(cover|folder|front)\.(jpe?g|png|webp)$`)
 )
 
@@ -172,7 +172,7 @@ func (e *Engine) findCover(ctx context.Context, release, group string, files []*
 		}
 	}
 	for _, p := range pictures(files) {
-		if img, err := os.ReadFile(p); err == nil { //nolint:gosec // an image inside the drop
+		if img, err := os.ReadFile(p); err == nil {
 			offer(img)
 		}
 	}
@@ -194,12 +194,12 @@ func copyFile(from, to string) error {
 	if cloneFile(from, to) == nil {
 		return nil
 	}
-	in, err := os.Open(from) //nolint:gosec // a file of the drop
+	in, err := os.Open(from)
 	if err != nil {
 		return fmt.Errorf("copy file: %w", err)
 	}
 	defer func() { _ = in.Close() }()
-	out, err := os.OpenFile(to, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600) //nolint:gosec // our own work folder
+	out, err := os.OpenFile(to, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
 	if err != nil {
 		return fmt.Errorf("copy file: %w", err)
 	}
@@ -210,7 +210,7 @@ func copyFile(from, to string) error {
 }
 
 func syncFile(path string) error {
-	fd, err := os.OpenFile(path, os.O_RDWR, 0) //nolint:gosec // our own work folder
+	fd, err := os.OpenFile(path, os.O_RDWR, 0)
 	if err != nil {
 		return fmt.Errorf("write to disk: %w", err)
 	}
@@ -218,7 +218,7 @@ func syncFile(path string) error {
 }
 
 func syncDir(path string) {
-	if fd, err := os.Open(path); err == nil { //nolint:gosec // a folder of the library
+	if fd, err := os.Open(path); err == nil {
 		_ = fd.Sync() // some file systems don't support this, and then there's nothing to do
 		_ = fd.Close()
 	}

@@ -31,7 +31,7 @@ func (g *gapList) refresh(e *engine.Engine) {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 		defer cancel()
 		found, err := e.Gaps(ctx)
-		_, songs, _, _, _ := e.DB.Totals(ctx)
+		songs, _ := e.DB.Songs(ctx)
 		g.mu.Lock()
 		defer g.mu.Unlock()
 		g.running = false
@@ -48,7 +48,7 @@ func (g *gapList) refresh(e *engine.Engine) {
 }
 
 func (g *gapList) count(e *engine.Engine) int {
-	_, songs, _, _, err := e.DB.Totals(context.Background())
+	songs, err := e.DB.Songs(context.Background())
 	g.mu.Lock()
 	n, stale := 0, err == nil && (!g.ready || songs != g.songs)
 	for i := range g.found {

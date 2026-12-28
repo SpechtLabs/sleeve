@@ -59,9 +59,14 @@ linters:
       check-type-assertions: false
       check-blank: false
     govet:
-      # fieldalignment stays on for library code. The CLI under cmd/ and
-      # internal/cli is excluded below.
       enable-all: true
+      disable:
+        - fieldalignment # Structs are laid out for readability
+        - shadow # `if err := …` keeps an error where it belongs
+    goconst:
+      # File extensions and codec names say more than a constant would.
+      ignore-string-values:
+        - '^(\.?[a-z0-9]{3,6}|-c:a|Singles|limit|inc)$'
     misspell:
       locale: US
     revive:
@@ -73,6 +78,34 @@ linters:
         type: module
         description: SpechtLabs Go linter collection for production-ready code
         original-url: github.com/spechtlabs/golint-sl
+        settings:
+          disabled-analyzers:
+            # Interfaces are declared next to the code that needs them, and
+            # there is one implementation of each.
+            - returninterface
+            - interfaceconsistency
+            # sleeve is one program on one NAS. It logs plain lines that a
+            # person reads in `docker logs`, not events for a tracing backend.
+            - wideevents
+            # Flags every method of a type that holds a mutex, including the
+            # ones that only read fields set once at construction.
+            - syncaccess
+            # Unexported helpers receive pointers their callers just created
+            # or checked.
+            - nilcheck
+            # Errors get their context once, where they happen, and say which
+            # file or service it was about. Wrapping them again at every
+            # return only makes the message in the web page longer.
+            - errorwrap
+            # Time shows up in timestamps and in waiting for a service, never
+            # in a decision that a test has to control.
+            - clockinterface
+            # Counts error checks, not branches. gocyclo watches the branches.
+            - nestingdepth
+            # The closures are workers that fill one slot of a slice each.
+            - closurecomplexity
+            # `tags` is what the package is about, and Go has `strings`.
+            - pkgnaming
 
   exclusions:
     generated: lax
@@ -84,17 +117,64 @@ linters:
           - golint-sl
         path: _test\.go
 
-      # The CLI isn't on the hot path, so its structs are laid out for
-      # readability rather than size. Neither are test tables.
+      # Commands answer with humane errors. Below them the errors are matched
+      # with errors.Is and shown by the web page, which has its own advice.
       - linters:
-          - govet
-        text: "^fieldalignment:"
-        path: ^(cmd|internal/cli)/
+          - golint-sl
+        text: "^humaneerror:"
+        path: ^(internal/(acoustid|audio|cover|engine|library|match|musicbrainz|server|store|tags)|web)/
 
+      # sleeve runs ffmpeg, ffprobe and fpcalc on files of a drop, always as
+      # separate arguments and never through a shell. Paths that a browser
+      # sends pass filepath.IsLocal, and files are served only if the
+      # database knows them.
       - linters:
-          - govet
-        text: "^fieldalignment:"
-        path: _test\.go
+          - gosec
+        text: "^(G204|G304|G703|G705):"
+        path: ^internal/(audio|engine|server|tags)/
+
+      # Fixed clauses of this package, and every value is a parameter.
+      - linters:
+          - gosec
+        text: "^G202:"
+        path: ^internal/store/
+
+      # Bits that a format puts into one byte.
+      - linters:
+          - gosec
+        text: "^G115:"
+        path: ^internal/(audio|tags)/
+
+      # The media server reads the library as another user.
+      - linters:
+          - gosec
+        text: "^G301:"
+        path: ^internal/engine/engine\.go
+
+      # Short lists whose length nobody has to know.
+      - linters:
+          - prealloc
+        path: (_test|/match|/mp3|/fingerprint)\.go
+
+      # The page is a server that runs until its context ends, and a notice to
+      # Jellyfin ends with its own timeout.
+      - linters:
+          - golint-sl
+        text: "^(lifecycle|goroutineleak):"
+        path: ^internal/(engine|jellyfin)/
+
+      # The logger is handed over once, when the program starts.
+      - linters:
+          - golint-sl
+        text: "^contextlogger:"
+        path: ^internal/cli/
+
+      # Seven things that every engine needs aren't options, and `Offline`
+      # and `WithoutGuests` read as what they are.
+      - linters:
+          - golint-sl
+        text: "^optionspattern:"
+        path: ^internal/(engine|musicbrainz|text)/
 
     paths:
       - third_party$

@@ -231,7 +231,7 @@ func pack(dst, src []byte, width int) []byte {
 // flacMD5 returns the checksum FLAC keeps of its audio, or "" if the encoder
 // didn't write one.
 func flacMD5(path string) string {
-	fd, err := os.Open(path) //nolint:gosec // the path comes from our own staging area
+	fd, err := os.Open(path)
 	if err != nil {
 		return ""
 	}
@@ -274,7 +274,7 @@ const (
 // hasHole looks for a long run of one repeated byte, which is what data
 // recovery and broken copies leave in the middle of a file.
 func hasHole(path string) (bool, error) {
-	fd, err := os.Open(path) //nolint:gosec // the path comes from our own staging area
+	fd, err := os.Open(path)
 	if err != nil {
 		return false, fmt.Errorf("look for holes: %w", err)
 	}
@@ -307,7 +307,7 @@ func synchsafe(b []byte) int {
 
 // Hash returns the SHA-256 checksum of a file.
 func Hash(path string) (string, error) {
-	fd, err := os.Open(path) //nolint:gosec // the path comes from our own staging area
+	fd, err := os.Open(path)
 	if err != nil {
 		return "", fmt.Errorf("hash file: %w", err)
 	}
@@ -320,7 +320,7 @@ func Hash(path string) (string, error) {
 }
 
 func sample(b []byte) float64 {
-	return float64(int32(binary.LittleEndian.Uint32(b))) / (1 << 31) //nolint:gosec // reinterprets the bits on purpose
+	return float64(int32(binary.LittleEndian.Uint32(b))) / (1 << 31)
 }
 
 type limited struct {

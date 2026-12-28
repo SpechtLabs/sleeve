@@ -243,7 +243,7 @@ func (e *Engine) process(ctx context.Context, d *store.Drop) error {
 	if err != nil {
 		return err
 	}
-	return e.place(ctx, d, m, rows, ds)
+	return e.place(ctx, d, rows, ds)
 }
 
 func (e *Engine) step(d *store.Drop, step string, done, total int) {

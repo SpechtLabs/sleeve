@@ -27,6 +27,8 @@ const (
 
 var errNotFLAC = errors.New("not a FLAC file")
 
+var errBigCover = errors.New("the cover is too large for FLAC")
+
 type flacBlock struct {
 	body []byte
 	kind byte
@@ -64,7 +66,7 @@ func flacBlocks(b []byte) (blocks []flacBlock, audio []byte, err error) {
 // writeFLAC keeps the stream info, the seek table and the audio, and writes
 // everything else anew.
 func writeFLAC(path string, s *Set, cover []byte) error {
-	b, err := os.ReadFile(path) //nolint:gosec // the path comes from our own staging area
+	b, err := os.ReadFile(path)
 	if err != nil {
 		return fmt.Errorf("read file: %w", err)
 	}
@@ -84,7 +86,7 @@ func writeFLAC(path string, s *Set, cover []byte) error {
 	if len(cover) > 0 {
 		pic := pictureBlock(cover)
 		if len(pic) > maxBlockSize {
-			return errors.New("the cover is too large for FLAC")
+			return errBigCover
 		}
 		next = append(next, flacBlock{kind: blockPicture, body: pic})
 	}
@@ -112,11 +114,11 @@ func comments(fields map[string][]string) []byte {
 	slices.Sort(keys)
 	out := binary.LittleEndian.AppendUint32(nil, uint32(len(vendor)))
 	out = append(out, vendor...)
-	out = binary.LittleEndian.AppendUint32(out, uint32(n)) //nolint:gosec // a few dozen tags
+	out = binary.LittleEndian.AppendUint32(out, uint32(n))
 	for _, k := range keys {
 		for _, v := range fields[k] {
 			line := k + "=" + v
-			out = binary.LittleEndian.AppendUint32(out, uint32(len(line))) //nolint:gosec // tags are short
+			out = binary.LittleEndian.AppendUint32(out, uint32(len(line)))
 			out = append(out, line...)
 		}
 	}
@@ -215,7 +217,7 @@ func pictureBlock(img []byte) []byte {
 	out = binary.BigEndian.AppendUint32(out, uint32(len(mime)))
 	out = append(out, mime...)
 	for _, v := range []int{0, w, h, 24, 0, len(img)} { // empty description, size, depth, no palette
-		out = binary.BigEndian.AppendUint32(out, uint32(v)) //nolint:gosec // sizes of one image
+		out = binary.BigEndian.AppendUint32(out, uint32(v))
 	}
 	return append(out, img...)
 }

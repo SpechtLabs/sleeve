@@ -25,8 +25,7 @@ var errNoFingerprint = errors.New("the audio is too short or silent for a finger
 func Fingerprint(ctx context.Context, f *music.File) error {
 	raw, err := exec.CommandContext(ctx, "fpcalc", "-json", "-raw", f.Disk).Output()
 	if err != nil && len(raw) == 0 { // a damaged file gives an error and a usable fingerprint
-		var exit *exec.ExitError
-		if errors.As(err, &exit) {
+		if exit, ok := errors.AsType[*exec.ExitError](err); ok {
 			return fmt.Errorf("%w: %s", errNoFingerprint, bytes.TrimSpace(exit.Stderr))
 		}
 		return fmt.Errorf("run fpcalc: %w", err)

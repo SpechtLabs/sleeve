@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"unicode/utf16"
 )
@@ -20,7 +21,7 @@ const (
 // writeMP3 puts one ID3v2.3 tag in front of the audio and removes every other
 // tag. Version 2.3 is the one that all players read.
 func writeMP3(path string, s *Set, cover []byte) error {
-	b, err := os.ReadFile(path) //nolint:gosec // the path comes from our own staging area
+	b, err := os.ReadFile(path)
 	if err != nil {
 		return fmt.Errorf("read file: %w", err)
 	}
@@ -99,7 +100,7 @@ func id3(s *Set, cover []byte) []byte {
 	frame := func(id string, body []byte) {
 		frames.WriteString(id)
 		var size [4]byte
-		binary.BigEndian.PutUint32(size[:], uint32(len(body))) //nolint:gosec // covers are far below 4 GB
+		binary.BigEndian.PutUint32(size[:], uint32(len(body)))
 		frames.Write(size[:])
 		frames.Write([]byte{0, 0})
 		frames.Write(body)
@@ -209,10 +210,10 @@ func fixLength(b []byte) bool {
 		return false
 	}
 	size := end - start
-	binary.BigEndian.PutUint32(b[p:], uint32(n)) //nolint:gosec // frame count of one file
+	binary.BigEndian.PutUint32(b[p:], uint32(n))
 	p += 4
 	if flags&2 != 0 {
-		binary.BigEndian.PutUint32(b[p:], uint32(size)) //nolint:gosec // size of one file
+		binary.BigEndian.PutUint32(b[p:], uint32(size))
 		p += 4
 	}
 	if flags&4 != 0 {
@@ -225,8 +226,8 @@ func fixLength(b []byte) bool {
 		p += 4
 	}
 	first, _ := layer3(b[start:])
-	if p+36 <= start+first && bytes.Contains([]byte("LAME Lavf Lavc GOGO"), b[p:p+4]) {
-		binary.BigEndian.PutUint32(b[p+28:], uint32(size)) //nolint:gosec // size of one file
+	if p+36 <= start+first && slices.Contains([]string{"LAME", "Lavf", "Lavc", "GOGO"}, string(b[p:p+4])) {
+		binary.BigEndian.PutUint32(b[p+28:], uint32(size))
 		binary.BigEndian.PutUint16(b[p+34:], crc16(b[start:p+34]))
 	}
 	return true

@@ -209,8 +209,8 @@ func MakeGroup(files []*music.File, r *musicbrainz.Release) *Group {
 }
 
 func dirOf(p string) string {
-	if i := strings.LastIndexByte(p, '/'); i >= 0 {
-		return p[:i]
+	if before, _, ok := strings.CutLast(p, "/"); ok {
+		return before
 	}
 	return "."
 }
