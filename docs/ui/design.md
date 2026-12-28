@@ -388,6 +388,27 @@ What looked generic in the first pass, and what happened to it:
 
 Still imperfect: the rail is a conventional rail, and the Attic and Rules tables are plain tables. Both are the right tool, so they stay plain.
 
+## As built
+
+The page in `web/` follows this document. Where it differs, [api.md](api.md) or the first run against a real sleeve decided:
+
+| Design | As built | Why |
+|---|---|---|
+| Six steps | Four: Receive, Check, Identify, Shelve | Tagging and verifying happen inside Shelve, album by album |
+| Terms: shelved, waiting, attic, damaged, working, stopped | shelved, waiting for you, already on your shelf, in the attic, taken back, still working, stopped | The API counts `known` and `undone` and has no `damaged` state: a damaged file becomes a question |
+| "6 other files were counted and not opened" | "6 other files (.jpg, .txt) weren't opened. They're in the attic." | sleeve keeps them in the attic instead of dropping them |
+| Four kinds of case | Eight headings, four layouts | See the table in api.md. Editions, albums without a release and damaged files share the track table; singles, odd tracks, failed and restored files share the two columns |
+| A pile's leftovers are one case | The page groups one-file questions of the same drop that carry a suggestion, and sends one answer each | The API has no group |
+| "Suggested: it explains every file" | The first candidate is preselected and makes no claim | The API doesn't rank candidates. "The disc layout matches exactly" appears when `layout` is true |
+| A spectrum sketch in quality cases | A "Noticed" line: "treble cut off like an MP3" | A question carries the `lowpass` flag but not the cut-off frequency |
+| Play buttons on both copies | Only on the new copy | `existing.tracks` has no paths to play |
+| Rules have an on and off switch | Rules can only be deleted | The API has list, preview and delete |
+| "Redo the import" after an undo | Not there | An undo can't be undone; drop the music again |
+| Evidence lines written by the page | The server's sentences, plus "On the shelf" and "Took N tracks off the shelf" from the change itself | |
+| The count segments cross-fade, a timed strip on phones | "What the page just did" is a strip with OK, and Undo when the last change can be taken back; it has no timer, on desktop too | One mechanism for both widths |
+| Attic reasons as sentences from the server | The page turns the codes (`replaced`, `duplicate`, `worse`, `discarded`, `undone`, `not-music`) into sentences | An unknown code is shown as it is |
+| Dark mode follows the system until changed | Same, with a Light or Dark link in the rail and top bar | |
+
 ## Questions this raises for the product design
 
 1. **The inbox has four kinds of case, not one.** [../design.md](../design.md) describes "up to three candidates next to your files", which fits editions only. Single identity, quality conflicts and pile leftovers need their own payloads from the API.
