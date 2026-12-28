@@ -23,7 +23,7 @@ It takes what you have: album folders, a single song, a whole CD with a cue shee
 
 ## What makes it different
 
-**It doesn't guess.** An album goes in when the disc layout, the sound, or names and lengths prove what it is. Everything else waits in an inbox, with the evidence next to it. On the 2,103 files I had sorted by hand before, sleeve agreed on 2,101, asked about two, and got none wrong.
+**It doesn't guess.** An album goes in when the disc layout, the sound, or names and lengths prove what it is. Everything else waits in an inbox, with the evidence next to it. On an archive of 2,103 files I had already sorted, sleeve agreed on 2,101, asked about two, and got none wrong.
 
 **It doesn't touch the audio.** Tags go into a copy. Then sleeve decodes both files and compares them, sample by sample.
 

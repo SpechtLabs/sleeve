@@ -24,9 +24,9 @@ On a tie, yours stays.
 - **A FLAC that was an MP3 once.** MP3 cuts off the high tones, and converting it to FLAC doesn't bring them back. sleeve looks for that edge in the spectrum. Old or quiet recordings can look the same, so it shows you what it found instead of deciding.
 - **A better copy that lacks songs.** You'd lose the missing ones.
 
-![Two copies of an album side by side, with their quality and buttons to listen](../.vuepress/public/images/replace-light.png#gh-light-mode-only)
+![Two copies of an album side by side, with their quality and what sleeve noticed](../.vuepress/public/images/replace-light.png#gh-light-mode-only)
 
-![Two copies of an album side by side, with their quality and buttons to listen](../.vuepress/public/images/replace-dark.png#gh-dark-mode-only)
+![Two copies of an album side by side, with their quality and what sleeve noticed](../.vuepress/public/images/replace-dark.png#gh-dark-mode-only)
 
 ## Always the whole album
 

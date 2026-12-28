@@ -33,7 +33,7 @@ One file doesn't fit the album that the rest of the folder belongs to. Add it as
 
 ## Replace your copy with this one?
 
-sleeve can't tell which copy is better, for example with a FLAC that looks like a converted MP3, or an MP3 against an Opus file. It shows both side by side, and you can play them. The copy that loses goes to the attic.
+sleeve can't tell which copy is better, for example with a FLAC that looks like a converted MP3, or an MP3 against an Opus file. It shows both side by side, and you can listen to the new one. The copy that loses goes to the attic.
 
 ## This file is damaged. Keep it anyway?
 
