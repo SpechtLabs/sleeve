@@ -19,7 +19,7 @@ COPY --from=web /src/web/out web/out
 ARG TARGETOS TARGETARCH VERSION=dev
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags "-s -w -X=main.version=$VERSION" -o /sleeve ./cmd/sleeve
 
-FROM alpine:3.24
+FROM alpine:3.25
 RUN apk add --no-cache ffmpeg chromaprint ca-certificates tzdata && ffmpeg -version >/dev/null && ffprobe -version >/dev/null && fpcalc -version >/dev/null
 COPY --from=build /sleeve /usr/local/bin/sleeve
 ENV SLEEVE_LISTEN=0.0.0.0:8337 SLEEVE_LIBRARY=/media/Music SLEEVE_WORK=/media/.sleeve SLEEVE_DATA=/data
