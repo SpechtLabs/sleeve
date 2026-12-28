@@ -1,4 +1,8 @@
-# sleeve design
+---
+title: Design
+createTime: 2026/12/28 22:03:16
+permalink: /understanding/design/
+---
 
 Status: draft for review, nothing is built. Decisions are marked D1 to D18. Facts I haven't confirmed are marked S1 to S8 and listed under [Open facts](#open-facts), each with the test that settles it. "sleeve" is a working title.
 

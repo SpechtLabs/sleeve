@@ -1,4 +1,8 @@
-# sleeve: interface design
+---
+title: Interface design
+createTime: 2026/12/28 22:28:44
+permalink: /understanding/interface/
+---
 
 Status: proposal. It covers the web page from [../design.md](../design.md) and is written so one engineer can build it without asking. The clickable prototype is in [prototype/index.html](prototype/index.html); it opens from `file://` and uses invented artists and albums.
 

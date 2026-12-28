@@ -1,4 +1,8 @@
-# API for the web page
+---
+title: HTTP API
+createTime: 2026/12/28 22:36:10
+permalink: /reference/api/
+---
 
 Everything is JSON under `/api`, same origin, no login code: Tailscale Serve puts the user into a header. Times are Unix seconds, lengths are seconds, sizes are bytes. An error answers with a status of 400 or more and `{"error": "a sentence for the person"}`. Actions answer `204`. Types: `internal/server/*.go`, `internal/engine/{ask,inbox,events}.go`, `internal/store/{drops,library}.go`, `internal/tags/tags.go`, `internal/music/file.go`; the JSON tags are the truth.
 
