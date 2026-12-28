@@ -23,13 +23,9 @@ Music that's in `Music` already stays as it is. sleeve reads it on the first sta
 
 ## Try it in a folder of its own
 
-For a first test, point sleeve at an empty folder that neither Jellyfin nor Synology Drive knows. Create `/volume1/docker/sleeve/try`, give it to the same user, and set `SLEEVE_MEDIA=/volume1/docker/sleeve/try` in the `.env` below. Without a proxy, an SSH tunnel is enough to open the page on `http://localhost:8337`:
+For a first test, point sleeve at an empty folder that neither Jellyfin nor Synology Drive knows. Create `/volume1/docker/sleeve/try`, give it to the same user, and set `SLEEVE_MEDIA=/volume1/docker/sleeve/try` in the `.env` below.
 
-```shell
-ssh -L 8337:127.0.0.1:8337 you@nas
-```
-
-Leave `SLEEVE_USERS` empty for that, since only Tailscale Serve says who is asking. Afterwards, remove the setting, fill in `SLEEVE_USERS`, and empty `data/`.
+DSM doesn't allow SSH tunnels, so set up Tailscale Serve as described below before you open the page. Afterwards, stop the container, remove the setting, and empty `data/`.
 
 ## Start the container
 
