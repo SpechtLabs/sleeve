@@ -22,9 +22,6 @@ export default defineUserConfig({
   bundler: viteBundler(),
   shouldPrefetch: false,
 
-  // ipod-ui belongs to another program and prototypes are plain HTML.
-  pagePatterns: ["**/*.md", "!.vuepress", "!node_modules", "!ipod-ui"],
-
   plugins: [
     // The components and Markdown containers shared by the SpechtLabs docs
     // sites (::: terminal, ::: cast, FileTree, Contributors, Releases, ...).
