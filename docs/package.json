@@ -33,6 +33,9 @@
     "@rollup/rollup-linux-x64-gnu": "^4.71.1",
     "sass-embedded-linux-x64": "latest"
   },
+  "overrides": {
+    "vue-router": "^5.7.7"
+  },
   "scripts": {
     "dev": "vuepress dev",
     "dev-clean": "vuepress dev . --clean-cache --clean-temp",
