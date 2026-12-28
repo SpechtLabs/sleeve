@@ -130,10 +130,16 @@ func (e *Engine) toAttic(c *store.Change, from, was, why, title string, size int
 // Undo takes a change back: what it added goes to the attic, and what it
 // replaced returns to the library.
 func (e *Engine) Undo(ctx context.Context, id int64) error {
-	e.mu.Lock()
-	defer e.mu.Unlock()
 	c, err := e.DB.Change(ctx, id)
 	if err != nil {
+		return err
+	}
+	if c != nil && c.Kind == KindAside {
+		return e.undoAside(ctx, c)
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if c, err = e.DB.Change(ctx, id); err != nil { // again, now that nobody else can change it
 		return err
 	}
 	if c == nil || c.State != store.ChangeDone || c.Undone > 0 || c.Kind == KindUndo {
@@ -206,4 +212,38 @@ func makeDir(p string) error {
 		return fmt.Errorf("create folder: %w", err)
 	}
 	return nil
+}
+
+// CanUndo says whether taking a change back would do anything.
+func CanUndo(c *store.Change) bool {
+	if c.State != store.ChangeDone || c.Undone > 0 || c.Kind == KindUndo {
+		return false
+	}
+	return c.Kind != KindAside || slices.ContainsFunc(c.Attic, isMusic)
+}
+
+func isMusic(a store.AtticEntry) bool { return a.Why != "not-music" }
+
+// undoAside brings files from the attic back to the inbox. They never were in
+// the library.
+func (e *Engine) undoAside(ctx context.Context, c *store.Change) error {
+	if !CanUndo(c) {
+		return errNoUndo
+	}
+	var paths []string
+	for _, a := range c.Attic {
+		if isMusic(a) {
+			paths = append(paths, a.Path)
+		}
+	}
+	back, err := e.Restore(ctx, paths)
+	if err != nil {
+		return err
+	}
+	if len(back) == 0 {
+		return errGone // you deleted them, or put them back already
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.apply(ctx, &store.Change{Kind: KindUndo, DropID: c.DropID, Title: c.Title, Dir: c.Dir, Undoes: c.ID})
 }

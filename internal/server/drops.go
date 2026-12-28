@@ -27,7 +27,10 @@ type stateView struct {
 	Gaps       int           `json:"gaps"`
 }
 
-const recentDrops = 60
+const (
+	recentDrops = 60
+	lookBack    = 10
+)
 
 func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 	ctx, db := r.Context(), s.engine.DB
@@ -49,13 +52,16 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 		s.problem(w, r, err)
 		return
 	}
-	last, err := db.History(ctx, 0, 1)
+	last, err := db.History(ctx, 0, lookBack)
 	if err != nil {
 		s.problem(w, r, err)
 		return
 	}
-	if len(last) > 0 {
-		v.Last = brief(last[0])
+	for _, c := range last { // booklets that went to the attic aren't news
+		if c.Kind == engine.KindUndo || c.Undone > 0 || engine.CanUndo(c) {
+			v.Last = brief(c)
+			break
+		}
 	}
 	v.Gaps = s.gaps.count(s.engine)
 	reply(w, v)

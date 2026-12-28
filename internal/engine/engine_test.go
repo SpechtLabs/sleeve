@@ -352,6 +352,22 @@ func TestDiscardAndRestore(t *testing.T) {
 	if err != nil || len(as) != 1 {
 		t.Fatalf("attic: %+v, %v", as, err)
 	}
+	changes, err := b.e.DB.History(t.Context(), 0, 1)
+	if err != nil || !CanUndo(changes[0]) {
+		t.Fatalf("history: %+v, %v", changes, err)
+	}
+	if err := b.e.Undo(t.Context(), changes[0].ID); err != nil || len(b.questions()) != 1 || len(b.attic()) != 0 {
+		t.Fatalf("undo: %v, %d questions, attic %v", err, len(b.questions()), b.attic())
+	}
+	if err := b.e.Undo(t.Context(), changes[0].ID); !errors.Is(err, errNoUndo) {
+		t.Errorf("undone twice: %v", err)
+	}
+	if err := b.e.Answer(t.Context(), b.questions()[0].ID, &Answer{Action: "discard"}); err != nil {
+		t.Fatal(err)
+	}
+	if as, err = b.e.DB.Attic(t.Context()); err != nil || len(as) != 1 {
+		t.Fatalf("attic: %+v, %v", as, err)
+	}
 	where, err := b.e.Restore(t.Context(), []string{as[0].Path})
 	if err != nil || where[0].Where != "inbox" || len(b.questions()) != 1 || len(b.attic()) != 0 {
 		t.Fatalf("restore: %+v, %v", where, err)
