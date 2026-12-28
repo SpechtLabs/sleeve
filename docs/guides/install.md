@@ -21,6 +21,16 @@ If Synology Drive syncs the shared folder to your computers, exclude `.sleeve` t
 
 Music that's in `Music` already stays as it is. sleeve reads it on the first start, which takes a few hours for a large library on a NAS.
 
+## Try it in a folder of its own
+
+For a first test, point sleeve at an empty folder that neither Jellyfin nor Synology Drive knows. Create `/volume1/docker/sleeve/try`, give it to the same user, and set `SLEEVE_MEDIA=/volume1/docker/sleeve/try` in the `.env` below. Without a proxy, an SSH tunnel is enough to open the page on `http://localhost:8337`:
+
+```shell
+ssh -L 8337:127.0.0.1:8337 you@nas
+```
+
+Leave `SLEEVE_USERS` empty for that, since only Tailscale Serve says who is asking. Afterwards, remove the setting, fill in `SLEEVE_USERS`, and empty `data/`.
+
 ## Start the container
 
 Copy [compose.yaml](https://github.com/SpechtLabs/sleeve/blob/main/deploy/compose.yaml) to `/volume1/docker/sleeve/`, and write `.env` next to it:
@@ -34,12 +44,12 @@ SLEEVE_ORIGINS=https://sleeve.your-tailnet.ts.net
 SLEEVE_JELLYFIN_KEY=another-key
 ```
 
-`id` prints the user and group on the NAS. The [AcoustID key](https://acoustid.org/new-application) is free. You find the Jellyfin key under Dashboard, API keys.
+Another shared folder goes into `SLEEVE_MEDIA`. `id` prints the user and group on the NAS. The [AcoustID key](https://acoustid.org/new-application) is free. You find the Jellyfin key under Dashboard, API keys.
 
 ```shell
 mkdir -p data && sudo chown 1026:100 data
-sudo docker compose up -d
-sudo docker compose logs -f
+sudo /usr/local/bin/docker compose up -d
+sudo /usr/local/bin/docker compose logs -f
 ```
 
 The log says `sleeve is ready`, or which folder it can't use.
@@ -49,7 +59,7 @@ The log says `sleeve is ready`, or which folder it can't use.
 The container listens on the NAS itself and nowhere else. Tailscale Serve passes requests on and adds who is asking:
 
 ```shell
-sudo tailscale serve --bg --https=8337 http://127.0.0.1:8337
+sudo /var/packages/Tailscale/target/bin/tailscale serve --bg --https=8337 http://127.0.0.1:8337
 ```
 
 `SLEEVE_USERS` decides who may use the page. Don't publish the port on the network instead: whoever reaches it directly can claim to be you.
@@ -61,7 +71,7 @@ Add a music library with the folder `/data/media/Music`, enable MusicBrainz as a
 ## Update
 
 ```shell
-sudo docker compose pull && sudo docker compose up -d
+sudo /usr/local/bin/docker compose pull && sudo /usr/local/bin/docker compose up -d
 ```
 
 An import that was running continues after the restart.

@@ -5,6 +5,7 @@
 # .env:
 #   SLEEVE_UID=1026            the owner of the music (`id` on the NAS)
 #   SLEEVE_GID=100
+#   SLEEVE_MEDIA=…             the shared folder, /volume1/Media if left out
 #   SLEEVE_ACOUSTID_KEY=…      free, from https://acoustid.org/new-application
 #   SLEEVE_USERS=…             Tailscale logins that may use the page
 #   SLEEVE_ORIGINS=…           the address you open, https://….ts.net
@@ -25,7 +26,7 @@ services:
     volumes:
       # One mount for the library and sleeve's own folder: a rename can't
       # cross mounts, and sleeve refuses to start if it has to.
-      - /volume1/Media:/media
+      - ${SLEEVE_MEDIA:-/volume1/Media}:/media
       # The database. Never put it on a network share.
       - ./data:/data
     environment:

@@ -185,6 +185,11 @@ func (s *Server) cover(w http.ResponseWriter, r *http.Request) {
 		s.problem(w, r, err)
 		return
 	}
+	switch strings.ToLower(filepath.Ext(p)) {
+	case ".jpg", ".jpeg", ".png", ".webp": // a scan of the booklet, in the attic
+		http.ServeFile(w, r, p)
+		return
+	}
 	if p != "" {
 		if img := tags.Cover(p); img != nil {
 			w.Header().Set("Content-Type", http.DetectContentType(img))

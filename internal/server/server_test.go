@@ -1,11 +1,13 @@
 package server_test
 
 import (
+	"database/sql"
 	"encoding/json"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -20,7 +22,11 @@ import (
 
 func start(t *testing.T, users ...string) string {
 	t.Helper()
-	root := t.TempDir()
+	return startIn(t, t.TempDir(), users...)
+}
+
+func startIn(t *testing.T, root string, users ...string) string {
+	t.Helper()
 	db, err := store.Open(t.Context(), filepath.Join(root, "sleeve.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -129,5 +135,33 @@ func TestListsAreNeverNull(t *testing.T) {
 		if code, body := ask(t, "GET", url+"/api/"+p, ""); code != http.StatusOK || strings.TrimSpace(body) != "[]" {
 			t.Errorf("%s: %d %s", p, code, body)
 		}
+	}
+}
+
+func TestPictureInTheAttic(t *testing.T) {
+	root := t.TempDir()
+	url := startIn(t, root)
+	dir := filepath.Join(root, "work", "attic", "000001")
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open("sqlite", filepath.Join(root, "sleeve.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	for _, name := range []string{"Booklet.JPG", "notes.txt"} {
+		if _, err := db.ExecContext(t.Context(), "INSERT INTO attic (path, was, why, title, drop_id, size, created) VALUES (?, '', '', '', 1, 1, 1)", "000001/"+name); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("\xff\xd8\xffpicture"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if code, body := ask(t, "GET", url+"/api/cover?attic=000001/Booklet.JPG", ""); code != http.StatusOK || !strings.HasSuffix(body, "picture") {
+		t.Errorf("picture: %d", code)
+	}
+	if code, _ := ask(t, "GET", url+"/api/cover?attic=000001/notes.txt", ""); code != http.StatusNotFound {
+		t.Errorf("text: %d", code)
 	}
 }
