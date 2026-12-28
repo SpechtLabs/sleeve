@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -198,7 +199,7 @@ func (e *Engine) Process(ctx context.Context, d *store.Drop) error {
 	}
 	if errors.Is(err, music.ErrUnreachable) {
 		e.Log.WarnContext(ctx, "drop is paused", slog.Int64("drop", d.ID), slog.Any("error", err))
-		d.State, d.Message = store.DropWaiting, "MusicBrainz, AcoustID or the Cover Art Archive doesn't answer. sleeve tries again every minute."
+		d.State, d.Message = store.DropWaiting, pausedMessage(err)
 		return e.setDrop(ctx, d)
 	}
 	d.State, d.Finished = store.DropDone, time.Now().Unix()
@@ -254,4 +255,16 @@ func (e *Engine) process(ctx context.Context, d *store.Drop) error {
 
 func (e *Engine) step(d *store.Drop, step string, done, total int) {
 	e.Events.Send(Event{Kind: "step", Drop: d.ID, Step: step, Done: done, Total: total})
+}
+
+// pausedMessage names the service that doesn't answer.
+func pausedMessage(err error) string {
+	who := "A service on the internet"
+	for _, name := range []string{"MusicBrainz", "AcoustID", "Cover Art Archive"} {
+		if strings.Contains(err.Error(), name) {
+			who = name
+			break
+		}
+	}
+	return who + " is overloaded or can't be reached. sleeve tries again every minute; other drops go on."
 }

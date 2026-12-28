@@ -25,7 +25,7 @@ import (
 const (
 	defaultBase = "https://musicbrainz.org/ws/2/"
 	interval    = 1100 * time.Millisecond
-	attempts    = 12
+	attempts    = 6 // half a minute, then the drop pauses and says so
 	longestWait = 30 * time.Second
 	pageSize    = 100
 	maxReleases = 300 // of one release group
@@ -54,6 +54,7 @@ type Client struct {
 	last      time.Time
 	mu        sync.Mutex
 	interval  time.Duration
+	attempts  int
 	offline   bool
 }
 
@@ -62,6 +63,9 @@ type Option func(*Client)
 
 // WithBase points the client at another server.
 func WithBase(base string) Option { return func(c *Client) { c.base = base } }
+
+// WithAttempts sets how often to ask before giving up.
+func WithAttempts(n int) Option { return func(c *Client) { c.attempts = n } }
 
 // WithInterval changes the pause between requests. Only a server of your own
 // may be asked faster than once a second.
@@ -73,7 +77,7 @@ func Offline() Option { return func(c *Client) { c.offline = true } }
 // New returns a client. MusicBrainz asks for a user agent that names the
 // application.
 func New(cache Cache, userAgent string, opts ...Option) *Client {
-	c := &Client{cache: cache, http: &http.Client{Timeout: longestWait}, base: defaultBase, userAgent: userAgent, interval: interval}
+	c := &Client{cache: cache, http: &http.Client{Timeout: longestWait}, base: defaultBase, userAgent: userAgent, interval: interval, attempts: attempts}
 	for _, o := range opts {
 		o(c)
 	}
@@ -160,7 +164,7 @@ func (c *Client) fetch(ctx context.Context, path string, p params) ([]byte, erro
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	var last error
-	for try := range attempts {
+	for try := range c.attempts {
 		if err := sleep(ctx, time.Until(c.last.Add(c.interval))); err != nil {
 			return nil, err
 		}
@@ -172,7 +176,9 @@ func (c *Client) fetch(ctx context.Context, path string, p params) ([]byte, erro
 		if wait == 0 {
 			return nil, err
 		}
-		last = err
+		if last = err; try == c.attempts-1 {
+			break
+		}
 		if err := sleep(ctx, min(longestWait, wait<<min(try, 5))); err != nil {
 			return nil, err
 		}

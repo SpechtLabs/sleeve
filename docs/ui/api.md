@@ -34,7 +34,7 @@ Everything is JSON under `/api`, same origin, no login code: Tailscale Serve put
 
 `{id, name, origin: "browser" | "watched folder" | "command line" | "attic", state, message?, bytes, others: {".jpg": 3}, created, finished, count: {state: n}, files, step?: Event}`
 
-- `state`: `receiving` (upload runs or broke off), `waiting` (its turn comes later), `working`, `done`, `failed` (`message` says why), `canceled`.
+- `state`: `receiving` (upload runs or broke off), `waiting` (its turn comes later, or paused if there is a `message`), `working`, `done`, `failed` (`message` says why), `canceled`.
 - `count` by file state: `shelved`, `asked` (waits in the inbox), `attic`, `known` (the library has exactly this audio already; term: "already on your shelf"), `undone`, `new` (still working, or stopped if the drop failed). The sum is `files`. While `receiving`, `files` is 0: use what the page itself announced.
 
 ## Event

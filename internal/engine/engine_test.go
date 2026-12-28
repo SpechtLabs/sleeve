@@ -486,3 +486,30 @@ func TestReadCue(t *testing.T) {
 		t.Errorf("wrong: %+v", c)
 	}
 }
+
+func TestPausesWhileMusicBrainzIsDown(t *testing.T) {
+	b := newBench(t)
+	busy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusServiceUnavailable) }))
+	t.Cleanup(busy.Close)
+	works := b.e.MB
+	b.e.MB = musicbrainz.New(b.e.DB, "sleeve-test", musicbrainz.WithBase(busy.URL+"/"), musicbrainz.WithInterval(0), musicbrainz.WithAttempts(1))
+	d, err := b.e.Import(t.Context(), b.rip("album", ".flac", 1, 2, 3, 4))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := b.e.Process(t.Context(), d); err != nil {
+		t.Fatal(err)
+	}
+	if d.State != store.DropWaiting || !strings.HasPrefix(d.Message, "MusicBrainz is overloaded") {
+		t.Fatalf("the drop is %s: %q", d.State, d.Message)
+	}
+	b.want("library", b.library())
+	if len(b.questions()) != 0 {
+		t.Error("asked because of an outage")
+	}
+	b.e.MB = works
+	if err := b.e.Pending(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	b.want("library", b.library(), paths(".flac", 1, 2, 3, 4)...)
+}

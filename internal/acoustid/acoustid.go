@@ -19,7 +19,7 @@ import (
 const (
 	defaultURL = "https://api.acoustid.org/v2/lookup"
 	interval   = 360 * time.Millisecond // the service allows three per second
-	attempts   = 9
+	attempts   = 6                      // then the drop pauses and says so
 	maxAnswer  = 8 << 20
 	codeBusy   = 14
 )
@@ -130,7 +130,9 @@ func (c *Client) fetch(ctx context.Context, f *music.File) ([]Hit, error) {
 				return nil, err
 			}
 		}
-		last = err
+		if last = err; try == attempts-1 {
+			break
+		}
 		if err := wait(ctx, min(20*time.Second, 1500*time.Millisecond<<try)); err != nil {
 			return nil, err
 		}
