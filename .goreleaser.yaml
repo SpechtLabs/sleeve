@@ -1,9 +1,9 @@
 version: 2
 
-project_name: PROJECT_NAME
+project_name: sleeve
 
 builds:
-  - id: PROJECT_NAME
+  - id: sleeve
     env:
       - CGO_ENABLED=0
     goos:
@@ -12,22 +12,22 @@ builds:
     goarch:
       - amd64
       - arm64
-    binary: PROJECT_NAME
-    main: ./cmd/PROJECT_NAME
+    binary: sleeve
+    main: ./cmd/sleeve
     mod_timestamp: "{{ .CommitTimestamp }}"
     flags:
       - -trimpath
     ldflags:
       - -s -w
       # Only the version is injected; commit, commit time and dirty state come
-      # from the VCS info the Go toolchain embeds (see `PROJECT_NAME version`).
+      # from the VCS info the Go toolchain embeds (see `sleeve version`).
       - -X=main.version={{ .Version }}
 
 archives:
-  - id: PROJECT_NAME
+  - id: sleeve
     ids:
-      - PROJECT_NAME
-    name_template: "PROJECT_NAME_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+      - sleeve
+    name_template: "sleeve_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
 
 checksum:
   name_template: "checksums.txt"
@@ -36,28 +36,28 @@ checksum:
 # repository or organization Actions secret with Contents: read and write
 # access to the tap. The default GITHUB_TOKEN only has access to this repo.
 homebrew_casks:
-  - name: PROJECT_NAME
+  - name: sleeve
     ids:
-      - PROJECT_NAME
+      - sleeve
     repository:
       owner: SpechtLabs
       name: homebrew-tap
       branch: main
       token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
     directory: Casks
-    homepage: "https://github.com/SpechtLabs/PROJECT_NAME"
-    description: "PROJECT_NAME does one thing, and does it well"
+    homepage: "https://github.com/SpechtLabs/sleeve"
+    description: "sleeve does one thing, and does it well"
     skip_upload: auto
     commit_author:
       name: goreleaser-bot
       email: bot@specht-labs.de
-    # PROJECT_NAME is not Apple-notarized. Remove quarantine from the installed
+    # sleeve is not Apple-notarized. Remove quarantine from the installed
     # binary so Gatekeeper allows it to run, as with the other CLIs in the tap.
     hooks:
       post:
         install_steps: |
           on_macos do
-            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/PROJECT_NAME"]
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/sleeve"]
           end
 
 # release-please writes the changelog and creates the GitHub release; GoReleaser
@@ -81,5 +81,5 @@ signs:
 release:
   github:
     owner: SpechtLabs
-    name: PROJECT_NAME
+    name: sleeve
   mode: keep-existing

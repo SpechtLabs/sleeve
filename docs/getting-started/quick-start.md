@@ -5,16 +5,16 @@ createTime: 2026/10/05 12:00:00
 permalink: /getting-started/quick-start/
 ---
 
-This tutorial installs PROJECT_NAME and runs it for the first time. It takes about five minutes.
+This tutorial installs sleeve and runs it for the first time. It takes about five minutes.
 
 A tutorial teaches by doing: one path from start to a working result, with no options to choose between. Replace the steps below with the shortest path to something useful.
 
-## Install PROJECT_NAME
+## Install sleeve
 
 Install it with Homebrew:
 
 ```shell
-brew install spechtlabs/tap/PROJECT_NAME
+brew install spechtlabs/tap/sleeve
 ```
 
 ## Run it
@@ -22,12 +22,12 @@ brew install spechtlabs/tap/PROJECT_NAME
 Check that it works:
 
 ```shell
-PROJECT_NAME version
+sleeve version
 ```
 
 It prints the version you installed, the commit it was built from, and the platform.
 
 ## Next steps
 
-- [Install PROJECT_NAME](/guides/install/) another way.
+- [Install sleeve](/guides/install/) another way.
 - Look up every command in the [command line reference](/reference/cli/).

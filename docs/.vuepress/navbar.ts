@@ -14,14 +14,14 @@ export const navbar = defineNavbarConfig([
     items: [
       {
         text: "Download",
-        link: "https://github.com/SpechtLabs/PROJECT_NAME/releases",
+        link: "https://github.com/SpechtLabs/sleeve/releases",
         target: "_blank",
         rel: "noopener noreferrer",
         icon: "mdi:download",
       },
       {
         text: "Report an Issue",
-        link: "https://github.com/SpechtLabs/PROJECT_NAME/issues/new/choose",
+        link: "https://github.com/SpechtLabs/sleeve/issues/new/choose",
         target: "_blank",
         rel: "noopener noreferrer",
         icon: "mdi:bug-outline",

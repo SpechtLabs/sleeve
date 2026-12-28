@@ -12,7 +12,7 @@ export default defineThemeConfig({
   social: [
     {
       icon: "github",
-      link: "https://github.com/SpechtLabs/PROJECT_NAME",
+      link: "https://github.com/SpechtLabs/sleeve",
     },
   ],
   navbarSocialInclude: ["github"],

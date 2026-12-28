@@ -13,7 +13,7 @@ import (
 // commit of a binary built with go run.
 const unknown = "unknown"
 
-// buildInfo is what `PROJECT_NAME version` reports.
+// buildInfo is what `sleeve version` reports.
 type buildInfo struct {
 	Version    string
 	Commit     string

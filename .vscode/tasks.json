@@ -8,7 +8,7 @@
 			"args": [
 				"build",
 				"-o",
-				"${workspaceFolder}/bin/PROJECT_NAME-cli",
+				"${workspaceFolder}/bin/sleeve-cli",
 				"./cmd/cli"
 			],
 			"options": {
@@ -32,7 +32,7 @@
 			"args": [
 				"build",
 				"-o",
-				"${workspaceFolder}/bin/PROJECT_NAME-server",
+				"${workspaceFolder}/bin/sleeve-server",
 				"./cmd/server"
 			],
 			"options": {

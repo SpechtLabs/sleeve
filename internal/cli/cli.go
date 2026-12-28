@@ -1,4 +1,4 @@
-// Package cli builds the PROJECT_NAME command tree. [NewCommand] builds the
+// Package cli builds the sleeve command tree. [NewCommand] builds the
 // root command with every subcommand attached, and [Execute] runs it with
 // styled help and errors and turns the outcome into an exit status.
 //
@@ -17,7 +17,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// NewCommand returns the PROJECT_NAME root command with every subcommand
+// NewCommand returns the sleeve root command with every subcommand
 // attached, configured by opts. Each call builds a new command tree.
 func NewCommand(opts ...Option) *cobra.Command {
 	o := defaultOptions()
@@ -26,9 +26,9 @@ func NewCommand(opts ...Option) *cobra.Command {
 	}
 
 	cmd := &cobra.Command{
-		Use:   "PROJECT_NAME",
-		Short: "PROJECT_NAME does one thing, and does it well",
-		Long: `PROJECT_NAME is a placeholder description. Say here what the tool is for,
+		Use:   "sleeve",
+		Short: "sleeve does one thing, and does it well",
+		Long: `sleeve is a placeholder description. Say here what the tool is for,
 in a sentence or two, and leave the details to the subcommands.`,
 		// The error handler prints errors, and a usage dump after every error
 		// buries the message.
@@ -46,7 +46,7 @@ in a sentence or two, and leave the details to the subcommands.`,
 func Execute(ctx context.Context, cmd *cobra.Command, args []string) int {
 	cmd.SetArgs(args)
 
-	// `PROJECT_NAME version` is the single source of version information, so
+	// `sleeve version` is the single source of version information, so
 	// fang's --version flag is off.
 	err := fang.Execute(ctx, cmd,
 		fang.WithoutVersion(),

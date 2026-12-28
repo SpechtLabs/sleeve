@@ -1,6 +1,6 @@
 # .mise.toml — local tooling, exact pins (repo convention)
 #
-# The tasks below define how PROJECT_NAME is built and checked. CI uses these
+# The tasks below define how sleeve is built and checked. CI uses these
 # tasks, so `mise run check` passing locally means CI's gates pass too.
 # Renovate keeps every pin in this file current.
 
@@ -45,8 +45,8 @@ node = "24.23.0"
 markdownlint-cli2 = "0.24.2"
 
 [tasks.build]
-description = "Build the PROJECT_NAME binary into bin/"
-run = "go build -o bin/PROJECT_NAME ./cmd/PROJECT_NAME/"
+description = "Build the sleeve binary into bin/"
+run = "go build -o bin/sleeve ./cmd/sleeve/"
 
 [tasks.test]
 description = "Run the test suite with race detector and coverage"

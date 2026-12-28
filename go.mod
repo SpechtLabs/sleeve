@@ -1,4 +1,4 @@
-module github.com/spechtlabs/PROJECT_NAME
+module github.com/spechtlabs/sleeve
 
 go 1.27
 

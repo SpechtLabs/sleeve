@@ -38,7 +38,7 @@ jobs:
 
             Titles here follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/),
             because release-please turns them into the version bump and the changelog entry.
-            While PROJECT_NAME is pre-1.0, a `!`/`BREAKING CHANGE` bumps the minor version and
+            While sleeve is pre-1.0, a `!`/`BREAKING CHANGE` bumps the minor version and
             everything else bumps the patch.
 
             ```text

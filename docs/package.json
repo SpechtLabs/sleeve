@@ -1,7 +1,7 @@
 {
   "name": "docs",
   "version": "0.1.0",
-  "description": "The documentation website for PROJECT_NAME, generated with VuePress",
+  "description": "The documentation website for sleeve, generated with VuePress",
   "type": "module",
   "author": "Cedric Specht <cedric@specht-labs.de>",
   "private": true,
@@ -10,12 +10,12 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/SpechtLabs/PROJECT_NAME.git"
+    "url": "git+https://github.com/SpechtLabs/sleeve.git"
   },
   "bugs": {
-    "url": "https://github.com/SpechtLabs/PROJECT_NAME/issues"
+    "url": "https://github.com/SpechtLabs/sleeve/issues"
   },
-  "homepage": "https://github.com/SpechtLabs/PROJECT_NAME#readme",
+  "homepage": "https://github.com/SpechtLabs/sleeve#readme",
   "devDependencies": {
     "@vuepress/bundler-vite": "2.0.0-rc.33",
     "http-server": "^14.1.1",

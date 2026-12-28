@@ -6,11 +6,11 @@ import { plumeTheme } from "vuepress-theme-plume";
 export default defineUserConfig({
   base: "/",
   lang: "en-US",
-  title: "PROJECT_NAME",
-  description: "PROJECT_NAME does one thing, and does it well",
+  title: "sleeve",
+  description: "sleeve does one thing, and does it well",
 
   head: [
-    ["meta", { name: "description", content: "PROJECT_NAME does one thing, and does it well" }],
+    ["meta", { name: "description", content: "sleeve does one thing, and does it well" }],
     ["link", { rel: "icon", type: "image/png", href: "/images/specht.png" }],
   ],
 
@@ -27,7 +27,7 @@ export default defineUserConfig({
         // time, and in CI a failed fetch fails the build. A repository that
         // doesn't exist yet (the template's placeholder name) or is still
         // private would break it, so the list starts empty. Once the
-        // repository is public, add "SpechtLabs/PROJECT_NAME" here to use the
+        // repository is public, add "SpechtLabs/sleeve" here to use the
         // VPContributors and VPReleases home page sections.
         repos: [],
       },
@@ -35,7 +35,7 @@ export default defineUserConfig({
   ],
 
   theme: plumeTheme({
-    docsRepo: "https://github.com/SpechtLabs/PROJECT_NAME",
+    docsRepo: "https://github.com/SpechtLabs/sleeve",
     docsDir: "docs",
     docsBranch: "main",
 
@@ -65,7 +65,7 @@ export default defineUserConfig({
           text: "How-to Guides",
           icon: "mdi:compass",
           prefix: "/guides/",
-          items: [{ text: "Install PROJECT_NAME", link: "install", icon: "mdi:download" }],
+          items: [{ text: "Install sleeve", link: "install", icon: "mdi:download" }],
         },
       ],
 

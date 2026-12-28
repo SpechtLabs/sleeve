@@ -5,9 +5,9 @@ externalLinkIcon: false
 config:
   - type: doc-hero
     hero:
-      name: PROJECT_NAME
-      text: PROJECT_NAME does one thing, and does it well
-      tagline: Replace this with one or two sentences on who PROJECT_NAME is for and what it does for them.
+      name: sleeve
+      text: sleeve does one thing, and does it well
+      tagline: Replace this with one or two sentences on who sleeve is for and what it does for them.
       image: /logo.png
       actions:
         - text: Get started →
@@ -20,7 +20,7 @@ config:
           icon: mdi:book-open-page-variant
 
   - type: features
-    title: Why PROJECT_NAME?
+    title: Why sleeve?
     description: Three to six reasons, each a short claim and a sentence that backs it up.
     features:
       - title: First reason

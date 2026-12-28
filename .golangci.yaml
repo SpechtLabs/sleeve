@@ -1,4 +1,4 @@
-# golangci-lint configuration for PROJECT_NAME.
+# golangci-lint configuration for sleeve.
 #
 # golint-sl runs as a module plugin baked into ./custom-gcl (see .custom-gcl.yml).
 # The prebuilt golangci-lint cannot load the plugin, so run it with

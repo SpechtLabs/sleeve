@@ -16,7 +16,7 @@
   "packages": {
     ".": {
       "release-type": "go",
-      "package-name": "PROJECT_NAME",
+      "package-name": "sleeve",
       "include-component-in-tag": false,
       "initial-version": "0.1.0",
       "bump-minor-pre-major": true,

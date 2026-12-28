@@ -12,7 +12,7 @@ type options struct {
 	version       string
 }
 
-// WithVersion sets the release version `PROJECT_NAME version` reports. The
+// WithVersion sets the release version `sleeve version` reports. The
 // commit, its time, the dirty state, the Go version and the platform come
 // from the Go build info at run time. When version is empty, the main
 // module's version from the build info is reported instead.
