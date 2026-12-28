@@ -1,10 +1,12 @@
 ---
-title: Interface design
+title: The web page
+icon: mdi:palette
+order: 6
 createTime: 2026/12/28 22:28:44
 permalink: /understanding/interface/
 ---
 
-Status: proposal. It covers the web page from [../design.md](../design.md) and is written so one engineer can build it without asking. The clickable prototype is in [prototype/index.html](prototype/index.html); it opens from `file://` and uses invented artists and albums.
+The design that the web page was built from, for people who work on it. The clickable prototype is `docs/ui/prototype/index.html` in the repository; it opens from the disk and uses invented artists and albums.
 
 ## The one idea: the count always adds up
 
@@ -390,7 +392,7 @@ Still imperfect: the rail is a conventional rail, and the Attic and Rules tables
 
 ## As built
 
-The page in `web/` follows this document. Where it differs, [api.md](api.md) or the first run against a real sleeve decided:
+The page in `web/` follows this document. Where it differs, [api.md](../reference/api.md) or the first run against a real sleeve decided:
 
 | Design | As built | Why |
 |---|---|---|
@@ -411,7 +413,7 @@ The page in `web/` follows this document. Where it differs, [api.md](api.md) or 
 
 ## Questions this raises for the product design
 
-1. **The inbox has four kinds of case, not one.** [../design.md](../design.md) describes "up to three candidates next to your files", which fits editions only. Single identity, quality conflicts and pile leftovers need their own payloads from the API.
+1. **The inbox has four kinds of case, not one.** The first design described "up to three candidates next to your files", which fits editions only. Single identity, quality conflicts and pile leftovers need their own payloads from the API.
 2. **Listening is evidence.** A 20-second play button settles "which recording is this?" faster than any table. It needs an endpoint that streams a file from incoming and from the attic with range requests. Not in the design yet.
 3. **The count needs per-file outcomes.** The API must report, per drop, how many audio files are in each state, plus the number of non-audio files, and keep those numbers after the drop finishes.
 4. **Undo needs rules for dependants.** What happens when you undo an import that a later drop filled gaps in, or one whose replaced copy was deleted from the attic? Proposal: undo names what else it takes along, and says plainly when it's no longer possible.

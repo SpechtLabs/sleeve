@@ -19,6 +19,9 @@ import (
 func render(t *testing.T, name string, args ...string) string {
 	t.Helper()
 	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		if os.Getenv("CI") != "" {
+			t.Fatal("ffmpeg isn't installed")
+		}
 		t.Skip("ffmpeg isn't installed")
 	}
 	p := filepath.Join(t.TempDir(), name)

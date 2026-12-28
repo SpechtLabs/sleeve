@@ -1,0 +1,24 @@
+/* Screenshots come in pairs, name-light.png and name-dark.png. Only the one that
+   matches the theme shows. */
+[data-theme="dark"] :is(figure, p):has(> img[src*="-light"]),
+[data-theme="light"] :is(figure, p):has(> img[src*="-dark"]) {
+  display: none;
+}
+
+.vp-doc :is(figure, p) > img {
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 6px;
+}
+
+.vp-doc kbd {
+  display: inline-block;
+  min-width: 1.6em;
+  padding: 0 0.4em;
+  border: 1px solid var(--vp-c-border);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--vp-c-bg-alt);
+  font-size: 0.85em;
+  line-height: 1.6;
+  text-align: center;
+}

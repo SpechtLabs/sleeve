@@ -1,4 +1,4 @@
-// The API of docs/ui/api.md with invented data, so that every state of the
+// The API of docs/reference/api.md with invented data, so that every state of the
 // page can be seen without a sleeve behind it.
 //
 // Cookies choose other states: mock_scene=empty, mock_offline=1,

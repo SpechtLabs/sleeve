@@ -1,0 +1,50 @@
+---
+title: How sleeve decides
+icon: mdi:scale-balance
+order: 1
+createTime: 2026/10/05 12:00:00
+permalink: /understanding/how-it-decides/
+---
+
+Most programs that tag music pick the best match. sleeve only accepts a match it can prove, and asks you about the rest. That sounds like more work, but one wrong album among two thousand is hard to find later, and a question takes five seconds.
+
+```mermaid
+flowchart TD
+  A[Files arrive] --> B[Decode and fingerprint]
+  B --> C{Album, single or pile?}
+  C --> D[Compare with MusicBrainz]
+  D -- proven --> E[Tag a copy]
+  D -- not proven --> F[Inbox] --> E
+  E --> G{Same audio?}
+  G -- yes --> H{Already there?}
+  G -- no --> F
+  H -- no --> I[(Library)]
+  H -- better --> I
+  H -- not better --> J[(Attic)]
+```
+
+## Three kinds of proof
+
+**The disc layout.** The songs of an untouched CD rip have exactly the lengths of the CD's tracks, down to 1/75 of a second. If MusicBrainz knows a disc with those dozen numbers in that order, there's little left to doubt. The titles still have to agree.
+
+**The sound.** AcoustID recognises a recording by its fingerprint, whatever the file is called. It has a weakness: people send in the fingerprints together with wrong tags. The fingerprint of a cover may lead to the original artist, and a single's fingerprint to three mixes. So a fingerprint never decides alone.
+
+**Names and lengths.** A title counts if it's the same version, because *live* and *acoustic* aren't details. The length may be a few seconds off.
+
+For an album, every file has to fit one release. When all fit but songs are missing, sleeve files what's there and lists the gaps. A single has to agree in sound, artist, title and length.
+
+## Editions
+
+An album often exists as a European, a Japanese and an anniversary edition. If the track lists differ, the files usually fit only one. If they fit several, you choose.
+
+Two pressings with the same tracks can't be told apart by listening, and it makes no difference to the library. sleeve takes the earliest.
+
+If one disc has the same song in several mixes, a fingerprint can't separate them reliably. There, the name in your file has to agree with the match as well.
+
+## Piles
+
+Files from a recovery tool have lost their folders, and often their names. sleeve starts with the album tags that survived and the sound, then looks for the release that explains the most files at once. A song is often on an album, a best-of and a film score; the album wins when the other files belong to it too. What's left over is treated as single songs.
+
+## What it can't know
+
+MusicBrainz is made by people and has gaps and mistakes. Music that isn't in there ends in the inbox, however well it's tagged. sleeve trusts MusicBrainz for names, so a typo over there becomes a typo in your library.

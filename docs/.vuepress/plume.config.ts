@@ -1,11 +1,11 @@
 import { defineThemeConfig } from "vuepress-theme-plume";
-import { navbar } from "./navbar";
+import { menu } from "./sections";
 
 /**
  * @see https://theme-plume.vuejs.press/config/basic/
  */
 export default defineThemeConfig({
-  logo: "/images/specht.png",
+  logo: "/images/sleeve.svg",
 
   appearance: true, // Configure Dark Mode
 
@@ -42,5 +42,8 @@ export default defineThemeConfig({
     //    organization: 'foobar',
   },
 
-  navbar,
+  navbar: [
+    ...menu.map(({ text, icon, items }) => ({ text, icon, link: items[0].link })),
+    { text: "Releases", icon: "mdi:tag", link: "https://github.com/SpechtLabs/sleeve/releases" },
+  ],
 });

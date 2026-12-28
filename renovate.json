@@ -7,11 +7,13 @@
     "customManagers:githubActionsVersions"
   ],
   "timezone": "Europe/Berlin",
-  "dependencyDashboard": true,
-  "dependencyDashboardTitle": "Dependency Dashboard",
-  "prHourlyLimit": 2,
-  "prConcurrentLimit": 8,
-  "rebaseWhen": "behind-base-branch",
+  "dependencyDashboard": {
+    "enabled": true,
+    "title": "Dependency Dashboard"
+  },
+  "prHourlyLimit": 0,
+  "prConcurrentLimit": 0,
+  "rebaseWhen": "conflicted",
   "rangeStrategy": "bump",
   "semanticCommitType": "chore",
   "semanticCommitScope": "deps",
@@ -31,7 +33,8 @@
     "labels": [
       "dependencies",
       "security"
-    ]
+    ],
+    "minimumReleaseAge": null
   },
   "postUpdateOptions": [
     "gomodTidy",
@@ -113,14 +116,6 @@
       "platformAutomerge": true
     },
     {
-      "description": "Keep major updates explicit.",
-      "matchUpdateTypes": [
-        "major"
-      ],
-      "automerge": false,
-      "dependencyDashboardApproval": true
-    },
-    {
       "description": "Group GitHub Actions updates together.",
       "matchManagers": [
         "github-actions"
@@ -129,8 +124,7 @@
       "groupSlug": "github-actions",
       "automerge": true,
       "automergeType": "pr",
-      "platformAutomerge": true,
-      "dependencyDashboardApproval": false
+      "platformAutomerge": true
     },
     {
       "description": "Group Go module updates together.",
@@ -217,6 +211,56 @@
         "typescript"
       ],
       "allowedVersions": "<7"
+    },
+    {
+      "description": "The web page ships inside the binary. ci.yaml lints, type checks, tests and builds it.",
+      "matchFileNames": [
+        "web/package.json",
+        "web/bun.lock"
+      ],
+      "groupName": "web page dependencies",
+      "groupSlug": "web-page"
+    },
+    {
+      "description": "bun is pinned in .mise.toml, in web/package.json and as the image that builds the web page; move them at once.",
+      "matchDepNames": [
+        "bun",
+        "oven/bun"
+      ],
+      "groupName": "bun",
+      "groupSlug": "bun"
+    },
+    {
+      "description": "The image that builds sleeve follows the Go toolchain in .mise.toml and go.mod.",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchDepNames": [
+        "golang"
+      ],
+      "groupName": "Go toolchain",
+      "groupSlug": "go-toolchain"
+    },
+    {
+      "description": "Both Dockerfiles run on the same Alpine, which brings ffmpeg and fpcalc. The image job in ci.yaml imports music with them.",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchDepNames": [
+        "alpine"
+      ],
+      "groupName": "Alpine",
+      "groupSlug": "alpine"
+    },
+    {
+      "description": "Keep major updates explicit: no pull request until it's approved on the dependency dashboard, and never automerged. This rule is last so that no group rule overrides it.",
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "automerge": false,
+      "dependencyDashboardApproval": true
     }
-  ]
+  ],
+  "minimumReleaseAge": "3 days",
+  "internalChecksFilter": "strict"
 }

@@ -2,7 +2,7 @@
 
 sleeve's web page: drop music, watch the count, answer the inbox, take things back.
 It's a Next.js app that is exported as static files and embedded into the `sleeve` binary, so the NAS needs no Node server.
-The design, with the reasons behind it, is in [docs/ui/design.md](../docs/ui/design.md); the API is in [docs/ui/api.md](../docs/ui/api.md).
+The design, with the reasons behind it, is in [docs/ui/design.md](../docs/ui/design.md); the API is in [docs/reference/api.md](../docs/reference/api.md).
 
 ## Work on it
 

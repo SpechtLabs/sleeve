@@ -1,20 +1,15 @@
 name: CI
 
-# Everything a pull request runs. Each part is a workflow of its own, which
-# release.yaml calls (go.yaml gates every release) and which runs on its own
-# from the Actions tab.
+# Everything a pull request runs. go.yaml is a workflow of its own, which
+# release.yaml calls too: it gates every release.
+#
+# Renovate merges its own pull requests once "CI passed" is green, so whatever
+# an update could break has to be checked here. The check needs every job
+# below, and runs on every pull request: a workflow-level path filter would
+# leave a docs-only pull request without it. The changes job decides instead
+# which parts run.
 on:
-  # Skip pull requests that only touch documentation; the docs workflow covers
-  # those. The filter excludes rather than lists, so a new source directory or
-  # config file runs CI by default. Nothing under docs/ is YAML, so yamllint
-  # loses nothing. A workflow-level filter is only safe while no ruleset
-  # requires these checks: a skipped required check would block the merge.
   pull_request:
-    paths:
-      - "**"
-      - "!docs/**"
-      - "!**.md"
-      - "!LICENSE"
   workflow_dispatch:
 
 permissions:
@@ -25,9 +20,141 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  MISE_TASK_RUN_AUTO_INSTALL: "false"
+  # mise itself, pinned; go.yaml explains why.
+  # renovate: datasource=github-releases depName=jdx/mise extractVersion=^v(?<version>.+)$
+  MISE_VERSION: 2026.12.1
+
 jobs:
+  # Which parts a pull request needs. The filter excludes rather than lists, so
+  # a new source directory runs everything by default. A manual run always runs
+  # everything.
+  changes:
+    name: Changes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      code: ${{ steps.files.outputs.code }}
+      docs: ${{ steps.files.outputs.docs }}
+    steps:
+      - name: List the pull request's files
+        id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          code=false
+          docs=false
+          if [ -z "$PR" ]; then
+            code=true
+            docs=true
+          else
+            while IFS= read -r file; do
+              case "$file" in
+                docs/* | .markdownlint-cli2.yaml) docs=true ;;
+                .mise.toml | .github/workflows/*) code=true docs=true ;;
+                *.md | LICENSE) ;;
+                *) code=true ;;
+              esac
+            done < <(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[].filename')
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "docs=$docs" >> "$GITHUB_OUTPUT"
+          echo "Runs the code parts: $code, the docs: $docs"
+
   go:
     name: Go
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     uses: ./.github/workflows/go.yaml
     secrets:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+
+  web:
+    name: Web page
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up mise
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: ${{ env.MISE_VERSION }}
+          install_args: bun node
+
+      - name: Lint, type check, test and build
+        run: mise run web:check
+
+  # Builds the image from source, starts it, and drops an album on it. This is
+  # what notices an ffmpeg, Alpine or bun image that doesn't work any more.
+  image:
+    name: Image
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build the image
+        run: docker build -f deploy/Dockerfile -t sleeve .
+
+      - name: Start it and drop music on it
+        run: ./deploy/smoke-test.sh sleeve
+
+  docs:
+    name: Docs
+    needs: changes
+    if: needs.changes.outputs.docs == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up mise
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: ${{ env.MISE_VERSION }}
+          install_args: node bun markdownlint-cli2
+
+      - name: Lint docs
+        run: mise run docs-lint
+
+      - name: Build docs
+        run: mise run docs-build
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+  # The one check that has to be green before anything merges. A new job only
+  # has to be added to needs here. It passes when every job passed or wasn't
+  # needed: a failed or cancelled job fails it, and so does a failed changes
+  # job, which would otherwise skip everything.
+  passed:
+    name: CI passed
+    if: always()
+    needs: [changes, go, web, image, docs]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check every job's result
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          failed=$(echo "$RESULTS" | jq -r '[to_entries[] | select(.value.result != "success" and .value.result != "skipped") | .key] | join(", ")')
+          if [ "$(echo "$RESULTS" | jq -r '.changes.result')" != "success" ]; then
+            echo "::error::The changes job didn't succeed, so nothing was checked"
+            exit 1
+          fi
+          if [ -n "$failed" ]; then
+            echo "::error::Failed or cancelled: $failed"
+            exit 1
+          fi
