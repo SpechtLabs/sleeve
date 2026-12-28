@@ -19,18 +19,18 @@
   "devDependencies": {
     "@vuepress/bundler-vite": "2.0.0-rc.33",
     "http-server": "^14.1.1",
-    "sass-embedded": "^1.108.2",
+    "sass-embedded": "^1.109.0",
     "typescript": "^6.0.3",
-    "vue": "^3.5.47",
+    "vue": "^3.5.48",
     "vuepress": "2.0.0-rc.33",
-    "vuepress-theme-plume": "1.0.0-rc.220"
+    "vuepress-theme-plume": "1.0.0-rc.221"
   },
   "dependencies": {
     "@spechtlabs/docs-kit": "github:SpechtLabs/docs-kit#v0.1.2",
     "mermaid": "^12.4.1"
   },
   "optionalDependencies": {
-    "@rollup/rollup-linux-x64-gnu": "^4.69.3",
+    "@rollup/rollup-linux-x64-gnu": "^4.71.1",
     "sass-embedded-linux-x64": "latest"
   },
   "scripts": {
