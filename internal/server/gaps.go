@@ -13,11 +13,12 @@ import (
 // gapList remembers the incomplete albums. Finding them reads every track
 // list, so it happens in the background after the library changed.
 type gapList struct {
-	found   []engine.Gap
-	songs   int
-	mu      sync.Mutex
-	running bool
-	ready   bool
+	found     []engine.Gap
+	songs     int
+	mu        sync.Mutex
+	running   bool
+	ready     bool
+	unchecked int
 }
 
 func (g *gapList) refresh(e *engine.Engine) {
@@ -30,7 +31,7 @@ func (g *gapList) refresh(e *engine.Engine) {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 		defer cancel()
-		found, err := e.Gaps(ctx)
+		found, unchecked, err := e.Gaps(ctx)
 		songs, _ := e.DB.Songs(ctx)
 		g.mu.Lock()
 		defer g.mu.Unlock()
@@ -40,7 +41,7 @@ func (g *gapList) refresh(e *engine.Engine) {
 			return
 		}
 		first := !g.ready || len(found) != len(g.found)
-		g.found, g.songs, g.ready = found, songs, true
+		g.found, g.unchecked, g.songs, g.ready = found, unchecked, songs, true
 		if first {
 			e.Events.Send(engine.Event{Kind: "gaps"})
 		}
@@ -71,7 +72,7 @@ func (s *Server) listGaps(w http.ResponseWriter, _ *http.Request) {
 	if found == nil {
 		found = []engine.Gap{}
 	}
-	reply(w, map[string]any{"ready": s.gaps.ready, "albums": found})
+	reply(w, map[string]any{"ready": s.gaps.ready, "unchecked": s.gaps.unchecked, "albums": found})
 }
 
 func (s *Server) hideGap(w http.ResponseWriter, r *http.Request) {

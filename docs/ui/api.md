@@ -25,7 +25,7 @@ Everything is JSON under `/api`, same origin, no login code: Tailscale Serve put
 | `GET /api/attic` | `[{path, was, why, title, drop, size, created}]` |
 | `POST /api/attic/restore` `{paths}` | `[{path, where: "library" \| "inbox"}]` |
 | `POST /api/attic/delete` `{paths}` | `{freed}`. For good; ask first |
-| `GET /api/gaps` | `{ready, albums: [{dir, artist, album, release, year, marks: [bool], missing: [title], silent: ["DVD"], hidden}]}`. An album with only `silent` belongs to "Discs sleeve can't fill" |
+| `GET /api/gaps` | `{ready, unchecked, albums: [{dir, artist, album, release, year, marks: [bool], missing: [title], silent: ["DVD"], hidden}]}`. An album with only `silent` belongs to "Discs sleeve can't fill" |
 | `POST /api/gaps/hide` `{release, hidden}` | |
 | `GET /api/cover?dir=…` or `?file=id`, `?track=path`, `?attic=path` | The picture, or 404 |
 | `GET /api/audio?file=id` or `?track=path`, `?attic=path` | The song, with ranges, for `<audio>` |

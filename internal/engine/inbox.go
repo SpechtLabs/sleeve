@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path"
@@ -251,14 +252,14 @@ type Gap struct {
 var videoDisc = regexp.MustCompile(`(?i)dvd|blu-?ray|vhs|video|laserdisc|umd`)
 
 // Gaps compares every album with its track list.
-func (e *Engine) Gaps(ctx context.Context) ([]Gap, error) {
+func (e *Engine) Gaps(ctx context.Context) (gaps []Gap, unchecked int, err error) {
 	all, err := e.DB.AllTracks(ctx)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	hidden, err := e.DB.HiddenGaps(ctx)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	dirs, order := map[string][]*store.Track{}, []string{}
 	for _, t := range all {
@@ -275,10 +276,14 @@ func (e *Engine) Gaps(ctx context.Context) ([]Gap, error) {
 		first := dirs[dir][0].Tags
 		r, err := e.MB.Release(ctx, first.Release)
 		if err != nil {
-			if ctx.Err() != nil {
-				return nil, ctx.Err()
+			if errors.Is(err, music.ErrUnreachable) {
+				return nil, 0, err // what it found so far would look like everything
 			}
-			continue // no track list, no gap to see
+			if ctx.Err() != nil {
+				return nil, 0, ctx.Err()
+			}
+			unchecked++ // no track list, no gap to see
+			continue
 		}
 		g := Gap{Dir: dir, Artist: first.AlbumArtist, Album: first.Album, Release: r.ID, Year: first.Year, Hidden: hidden[r.ID], Missing: []string{}, Silent: []string{}}
 		have := map[[2]int]bool{}
@@ -307,5 +312,5 @@ func (e *Engine) Gaps(ctx context.Context) ([]Gap, error) {
 			out = append(out, g)
 		}
 	}
-	return out, nil
+	return out, unchecked, nil
 }

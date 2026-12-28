@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"log/slog"
@@ -18,6 +19,7 @@ import (
 	"github.com/spechtlabs/sleeve/internal/acoustid"
 	"github.com/spechtlabs/sleeve/internal/audio"
 	"github.com/spechtlabs/sleeve/internal/cover"
+	"github.com/spechtlabs/sleeve/internal/music"
 	"github.com/spechtlabs/sleeve/internal/musicbrainz"
 	"github.com/spechtlabs/sleeve/internal/store"
 	"github.com/spechtlabs/sleeve/internal/tags"
@@ -288,13 +290,13 @@ func TestMissingSongFillsTheGap(t *testing.T) {
 	b := newBench(t)
 	b.drop(b.rip("three", ".flac", 1, 2, 4))
 	b.want("library", b.library(), paths(".flac", 1, 2, 4)...)
-	gaps, err := b.e.Gaps(t.Context())
+	gaps, _, err := b.e.Gaps(t.Context())
 	if err != nil || len(gaps) != 1 || !slices.Equal(gaps[0].Missing, []string{"Paper Lantern"}) {
 		t.Fatalf("gaps: %+v, %v", gaps, err)
 	}
 	b.drop(b.rip("all", ".flac", 1, 2, 3, 4))
 	b.want("library", b.library(), paths(".flac", 1, 2, 3, 4)...)
-	if gaps, err = b.e.Gaps(t.Context()); err != nil || len(gaps) != 0 {
+	if gaps, _, err = b.e.Gaps(t.Context()); err != nil || len(gaps) != 0 {
 		t.Errorf("gaps after filling: %+v, %v", gaps, err)
 	}
 }
@@ -512,4 +514,17 @@ func TestPausesWhileMusicBrainzIsDown(t *testing.T) {
 		t.Fatal(err)
 	}
 	b.want("library", b.library(), paths(".flac", 1, 2, 3, 4)...)
+	b.e.MB = musicbrainz.New(emptyCache{}, "sleeve-test", musicbrainz.WithBase(busy.URL+"/"), musicbrainz.WithInterval(0), musicbrainz.WithAttempts(1))
+	if _, _, err := b.e.Gaps(t.Context()); !errors.Is(err, music.ErrUnreachable) {
+		t.Errorf("an outage looks like a complete library: %v", err)
+	}
+	b.e.MB = musicbrainz.New(emptyCache{}, "sleeve-test", musicbrainz.Offline())
+	if gaps, unchecked, err := b.e.Gaps(t.Context()); err != nil || len(gaps) != 0 || unchecked != 1 {
+		t.Errorf("gaps without a track list: %v, %d unchecked, %v", gaps, unchecked, err)
+	}
 }
+
+type emptyCache struct{}
+
+func (emptyCache) Answer(context.Context, string) ([]byte, bool, error) { return nil, false, nil }
+func (emptyCache) SaveAnswer(context.Context, string, []byte) error     { return nil }
