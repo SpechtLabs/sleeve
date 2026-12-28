@@ -7,8 +7,10 @@
     "customManagers:githubActionsVersions"
   ],
   "timezone": "Europe/Berlin",
-  "dependencyDashboard": true,
-  "dependencyDashboardTitle": "Dependency Dashboard",
+  "dependencyDashboard": {
+    "enabled": true,
+    "title": "Dependency Dashboard"
+  },
   "prHourlyLimit": 0,
   "prConcurrentLimit": 0,
   "rebaseWhen": "conflicted",
