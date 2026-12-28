@@ -1,4 +1,4 @@
-// The API as docs/ui/api.md describes it. The JSON tags of the Go types are
+// The API as docs/reference/api.md describes it. The JSON tags of the Go types are
 // the truth; when one changes, change it here.
 
 export type DropState = "receiving" | "waiting" | "working" | "done" | "failed" | "canceled";

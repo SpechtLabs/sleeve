@@ -1,55 +1,79 @@
+<div align="center">
+
+<img src="docs/.vuepress/public/images/sleeve.svg" width="150" alt="">
+
 # sleeve
 
-Drop a ripped CD into the browser and find it in your music library: identified, tagged, checked, and in the right folder.
+**Drop a ripped CD into the browser. Find it in your music library.**
 
-sleeve runs next to Jellyfin on a NAS. It takes album folders, single files such as the audio of a video, whole CDs with a cue sheet, and flat piles that a recovery tool brought back without names. Drop the same album again in better quality and it replaces the old copy.
+Identified, tagged, checked and in the right folder, ready for Jellyfin.
 
-It doesn't guess. Every match rests on the disc layout, the sound, or names and lengths that agree, and you can read which. Whatever isn't certain waits in an inbox with the evidence next to it.
+[Your first album](docs/getting-started/quick-start.md) · [Install it](docs/guides/install-synology.md) · [Documentation](docs/README.md)
 
-It also doesn't lose music. sleeve compares the decoded audio before and after tagging, sample by sample. Replaced and second copies go to an attic that only you can empty, and every change can be undone.
+</div>
 
-I built it for my own library. You're welcome to use it, but expect it to fit my setup first.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/.vuepress/public/images/inbox-dark.png">
+  <img src="docs/.vuepress/public/images/inbox-light.png" alt="sleeve asks which of three editions an album is, and marks where they differ from the dropped files">
+</picture>
 
-## Run it
+Ripping a CD takes ten minutes. Naming the files, finding the cover, picking the edition and copying it all to the right place takes longer, and it's no fun. sleeve does that part. You drop the folder and walk away.
 
-You need Docker, and one mount that holds both the library and sleeve's own folder.
+It takes what you have: album folders, a single song, a whole CD with a cue sheet, the audio of a video, or thousands of nameless files that a recovery tool brought back.
 
-1. Copy [deploy/compose.yaml](deploy/compose.yaml) to the server and create a `data/` folder next to it.
-2. Write the `.env` file that its first lines describe.
-3. Run `docker compose up -d`, and point Tailscale Serve or another proxy with a login at port 8337.
+## What makes it different
 
-The [installation guide](docs/guides/install.md) goes through it on a Synology NAS, and the [settings](docs/reference/cli.md#settings) are in the reference.
+**It doesn't guess.** An album goes in when the disc layout, the sound, or names and lengths prove what it is. Everything else waits in an inbox, with the evidence next to it. On the 2,103 files I had sorted by hand before, sleeve agreed on 2,101, asked about two, and got none wrong.
 
-## What it needs from others
+**It doesn't touch the audio.** Tags go into a copy. Then sleeve decodes both files and compares them, sample by sample.
 
-| Service | What sleeve sends | Without it |
-| ------- | ----------------- | ---------- |
-| [MusicBrainz](https://musicbrainz.org) | Disc layouts, artist and album names | Nothing can be identified |
-| [AcoustID](https://acoustid.org) (free key) | Fingerprints of the sound | Files with poor tags wait in the inbox |
-| [Cover Art Archive](https://coverartarchive.org) | Release ids | Covers come from your files |
+**It keeps the better copy.** Drop the FLAC of an album you have as MP3, and the whole album changes places. The MP3s move to the attic.
 
-sleeve remembers every answer and keeps to the rate limits.
+**It can take everything back.** Every import, replacement and answer has an undo. Nothing is deleted until you empty the attic yourself, and a power cut in the middle of a move leaves nothing half done.
 
-## Development
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/.vuepress/public/images/evidence-dark.png">
+  <img src="docs/.vuepress/public/images/evidence-light.png" alt="An album in the history, with the reasons for the match and a button to undo it">
+</picture>
 
-The tools come from [mise](https://mise.jdx.dev/), pinned in `.mise.toml`; `ffmpeg` has to be on your `PATH`.
+## Try it
 
-```shell
-mise trust && mise install
-mise run web:build && mise run build
+You need Docker and one album.
+
+```bash
+git clone https://github.com/SpechtLabs/sleeve.git && cd sleeve
+docker build -f deploy/Dockerfile -t sleeve .
+mkdir -p try/media try/data
+docker run --rm --user "$(id -u):$(id -g)" -p 127.0.0.1:8337:8337 \
+  -v "$PWD/try/media:/media" -v "$PWD/try/data:/data" sleeve
 ```
 
-| Task | What it does |
-| ---- | ------------ |
-| `mise run test` | Run the tests. The engine tests render their own music and cut the power after every rename. |
-| `mise run check` | Everything CI checks. Run it before you push. |
-| `mise run web:dev` | The web page with invented music, no server needed. |
-| `mise run docs-dev` | The documentation website with hot reload. |
+Open <http://localhost:8337> and drop the album on the page. It ends up in `try/media/Music`, and your own files stay where they are. [The tutorial](docs/getting-started/quick-start.md) goes on from here.
 
-[docs/design.md](docs/design.md) explains the decisions, [docs/ui/design.md](docs/ui/design.md) the interface, and [docs/ui/api.md](docs/ui/api.md) the API between the two.
+## Run it next to Jellyfin
 
-Pull requests are squash-merged with a [Conventional Commit](https://www.conventionalcommits.org/en/v1.0.0/) title, which release-please turns into versions.
+One container, one mount, no other services. The [compose file](deploy/compose.yaml) runs it as the owner of your music, read-only and without privileges.
 
-## License
+| Step | Guide |
+| ---- | ----- |
+| Install | [Synology NAS](docs/guides/install-synology.md) or [any Linux server](docs/guides/install-linux.md) |
+| Open it to yourself, and nobody else | [Tailscale or another proxy](docs/guides/access.md) |
+| New albums show up without a scan | [Connect Jellyfin](docs/guides/jellyfin.md) |
+| Bring the music you already have | [Start with an existing library](docs/guides/existing-library.md) |
 
-[Apache License 2.0](LICENSE)
+## Documentation
+
+| | |
+| --- | --- |
+| **Learn** | [Your first album](docs/getting-started/quick-start.md) |
+| **Do** | [Add music](docs/guides/add-music.md) · [Answer questions](docs/guides/answer-questions.md) · [Make rules](docs/guides/rules.md) · [Undo](docs/guides/undo.md) · [Complete albums](docs/guides/gaps.md) · [Back up](docs/guides/backup.md) · [Update](docs/guides/update.md) · [Troubleshooting](docs/guides/troubleshooting.md) |
+| **Look up** | [Settings](docs/reference/settings.md) · [Commands](docs/reference/commands.md) · [Files, names and tags](docs/reference/files.md) · [Questions and keys](docs/reference/questions.md) · [HTTP API](docs/reference/api.md) |
+| **Understand** | [How it decides](docs/understanding/how-it-decides.md) · [Which copy wins](docs/understanding/quality.md) · [Why nothing gets lost](docs/understanding/safety.md) · [What leaves your network](docs/understanding/privacy.md) · [Decisions](docs/understanding/design.md) |
+
+## Is it for you?
+
+I built sleeve for my own library and my own NAS. It's young, it has no release yet, and it fits my setup first. You're welcome to use it; keep a backup of your music, as you should anyway.
+
+It leans on [MusicBrainz](https://musicbrainz.org), [AcoustID](https://acoustid.org) and the [Cover Art Archive](https://coverartarchive.org), which are free because people contribute. If sleeve asks about an album that isn't there, adding it helps the next person.
+
+Want to work on it? [CONTRIBUTING.md](CONTRIBUTING.md) has the setup. The license is [Apache 2.0](LICENSE).

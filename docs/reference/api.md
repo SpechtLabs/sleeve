@@ -1,5 +1,7 @@
 ---
 title: HTTP API
+icon: mdi:api
+order: 5
 createTime: 2026/12/28 22:36:10
 permalink: /reference/api/
 ---

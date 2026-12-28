@@ -3,19 +3,27 @@ import { viteBundler } from "@vuepress/bundler-vite";
 import { defineUserConfig } from "vuepress";
 import { plumeTheme } from "vuepress-theme-plume";
 
+import { menu } from "./sections";
+
+const description =
+  "Drop music into the browser and find it in your Jellyfin library: identified, tagged, checked and in the right folder.";
+
 export default defineUserConfig({
   base: "/",
   lang: "en-US",
   title: "sleeve",
-  description: "Sorts music into your library",
+  description,
 
   head: [
-    ["meta", { name: "description", content: "Sorts music into your library" }],
-    ["link", { rel: "icon", type: "image/png", href: "/images/specht.png" }],
+    ["meta", { name: "description", content: description }],
+    ["link", { rel: "icon", type: "image/svg+xml", href: "/images/sleeve.svg" }],
   ],
 
   bundler: viteBundler(),
   shouldPrefetch: false,
+
+  // ipod-ui belongs to another program and prototypes are plain HTML.
+  pagePatterns: ["**/*.md", "!.vuepress", "!node_modules", "!ipod-ui"],
 
   plugins: [
     // The components and Markdown containers shared by the SpechtLabs docs
@@ -48,51 +56,13 @@ export default defineUserConfig({
     cache: "filesystem",
     search: { provider: "local" },
 
-    sidebar: {
-      // Getting Started: the tutorial, which teaches by doing.
-      "/getting-started/": [
-        {
-          text: "Getting Started",
-          icon: "mdi:rocket-launch",
-          prefix: "/getting-started/",
-          items: [{ text: "Quick start", link: "quick-start", icon: "mdi:flash", badge: "5 min" }],
-        },
-      ],
-
-      // How-to Guides: one task each.
-      "/guides/": [
-        {
-          text: "How-to Guides",
-          icon: "mdi:compass",
-          prefix: "/guides/",
-          items: [{ text: "Install sleeve", link: "install", icon: "mdi:download" }],
-        },
-      ],
-
-      // Understanding: background and design.
-      "/understanding/": [
-        {
-          text: "Understanding",
-          icon: "mdi:lightbulb",
-          prefix: "/understanding/",
-          items: [{ text: "Overview", link: "overview", icon: "mdi:eye" }],
-        },
-      ],
-
-      // Reference: lookup only.
-      "/reference/": [
-        {
-          text: "Reference",
-          icon: "mdi:book",
-          prefix: "/reference/",
-          items: [{ text: "Command line", link: "cli", icon: "mdi:terminal" }],
-        },
-      ],
-    },
+    // The same on every page. sections.ts builds it from the files.
+    sidebar: { "/": menu },
 
     markdown: {
       collapse: true,
       mermaid: true,
+      image: { figure: true, lazyload: true, size: true },
     },
 
     watermark: false,
