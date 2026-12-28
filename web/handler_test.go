@@ -182,7 +182,7 @@ func TestEmbeddedExport(t *testing.T) {
 		t.Skip("the web UI isn't built")
 	}
 
-	for _, page := range []string{"/", "/sessions", "/sessions/view", "/search", "/admin/usage", "/admin/users/view"} {
+	for _, page := range []string{"/", "/inbox", "/inbox/rules", "/history", "/attic", "/gaps"} {
 		recorder := httptest.NewRecorder()
 		handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, page, nil))
 		if recorder.Code != http.StatusOK || !strings.Contains(recorder.Header().Get("Content-Security-Policy"), "'sha256-") {
