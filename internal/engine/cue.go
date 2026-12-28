@@ -14,11 +14,13 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"golang.org/x/sync/errgroup"
 	"golang.org/x/text/encoding/charmap"
 
 	"github.com/spechtlabs/sleeve/internal/audio"
 	"github.com/spechtlabs/sleeve/internal/library"
 	"github.com/spechtlabs/sleeve/internal/music"
+	"github.com/spechtlabs/sleeve/internal/store"
 )
 
 // cueTrack is one song on a CD that was ripped into a single file.
@@ -130,7 +132,7 @@ func cueTime(s string) (int, bool) {
 
 // splitImages looks for CDs in one file and cuts them into songs. A CD that
 // can't be cut with proof stays as it is and ends up in the inbox.
-func (e *Engine) splitImages(ctx context.Context, root string) error {
+func (e *Engine) splitImages(ctx context.Context, d *store.Drop, root string) error {
 	var sheets []string
 	err := filepath.WalkDir(root, func(p string, de fs.DirEntry, err error) error {
 		if err == nil && de.Type().IsRegular() && !ignored(de.Name()) && strings.EqualFold(filepath.Ext(p), ".cue") {
@@ -157,6 +159,7 @@ func (e *Engine) splitImages(ctx context.Context, root string) error {
 		if image == "" {
 			continue
 		}
+		e.Events.Send(Event{Kind: "step", Step: StepReceive, Drop: d.ID, Message: fmt.Sprintf("Cutting a CD into %d songs", len(c.tracks))})
 		if err := e.split(ctx, image, c); err != nil {
 			if ctx.Err() != nil {
 				return ctx.Err()
@@ -213,33 +216,38 @@ func (e *Engine) split(ctx context.Context, image string, c *cueSheet) error {
 		return fmt.Errorf("create folder: %w", err)
 	}
 	give := func(err error) error { return errors.Join(err, os.RemoveAll(out)) }
-	var songs []string
+	// One ffmpeg reads the CD once and writes every song. The slow part on a
+	// NAS is decoding, so one run per song would take ten times as long.
+	_, coding := ext(&music.File{Codec: "wavpack", Bits: f.Bits})
+	split, cuts, outputs := fmt.Sprintf("[0:a:0]asplit=%d", len(c.tracks)), "", []string{}
+	songs := make([]string, len(c.tracks))
 	for i, t := range c.tracks {
-		p := filepath.Join(out, fmt.Sprintf("%02d - %s.flac", t.number, library.Name(t.title)))
-		trim := fmt.Sprintf("atrim=start_sample=%d", t.start*per)
+		songs[i] = filepath.Join(out, fmt.Sprintf("%02d - %s.flac", t.number, library.Name(t.title)))
+		split += fmt.Sprintf("[in%d]", i)
+		cuts += fmt.Sprintf(";[in%d]atrim=start_sample=%d", i, t.start*per)
 		if i+1 < len(c.tracks) {
-			trim += fmt.Sprintf(":end_sample=%d", c.tracks[i+1].start*per)
+			cuts += fmt.Sprintf(":end_sample=%d", c.tracks[i+1].start*per)
 		}
+		cuts += fmt.Sprintf(",asetpts=PTS-STARTPTS[out%d]", i)
 		artist := t.artist
 		if artist == "" {
 			artist = c.artist
 		}
-		args := []string{"-nostdin", "-v", "error", "-y", "-i", image, "-map", "0:a:0", "-map_metadata", "-1", "-af", trim + ",asetpts=PTS-STARTPTS"}
+		outputs = append(outputs, "-map", fmt.Sprintf("[out%d]", i), "-map_metadata", "-1")
 		for _, tag := range []string{"title=" + t.title, "artist=" + artist, "album_artist=" + c.artist, "album=" + c.title, "track=" + strconv.Itoa(t.number), "date=" + c.date, "genre=" + c.genre} {
-			args = append(args, "-metadata", tag)
+			outputs = append(outputs, "-metadata", tag)
 		}
-		_, coding := ext(&music.File{Codec: "wavpack", Bits: f.Bits})
-		if msg, err := exec.CommandContext(ctx, "ffmpeg", append(append(args, coding...), p)...).CombinedOutput(); err != nil {
-			return give(fmt.Errorf("cut song %d: %s", t.number, strings.TrimSpace(string(msg))))
-		}
-		songs = append(songs, p)
+		outputs = append(append(outputs, coding...), songs[i])
 	}
-	whole, err := audio.JoinedMD5(ctx, image)
-	if err != nil {
-		return give(err)
+	args := append([]string{"-nostdin", "-v", "error", "-y", "-i", image, "-filter_complex", split + cuts}, outputs...)
+	if msg, err := exec.CommandContext(ctx, "ffmpeg", args...).CombinedOutput(); err != nil {
+		return give(fmt.Errorf("cut the songs: %w: %s", err, strings.TrimSpace(string(msg))))
 	}
-	sum, err := audio.JoinedMD5(ctx, songs...)
-	if err != nil {
+	var sum, whole string
+	both, bctx := errgroup.WithContext(ctx)
+	both.Go(func() (err error) { whole, err = audio.JoinedMD5(bctx, image); return err })
+	both.Go(func() (err error) { sum, err = audio.JoinedMD5(bctx, songs...); return err })
+	if err := both.Wait(); err != nil {
 		return give(err)
 	}
 	if sum != whole {
