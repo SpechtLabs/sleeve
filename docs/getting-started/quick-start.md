@@ -5,29 +5,31 @@ createTime: 2026/10/05 12:00:00
 permalink: /getting-started/quick-start/
 ---
 
-This tutorial installs sleeve and runs it for the first time. It takes about five minutes.
+Try sleeve on your own computer before it goes near your real library. You need Docker and one album.
 
-A tutorial teaches by doing: one path from start to a working result, with no options to choose between. Replace the steps below with the shortest path to something useful.
-
-## Install sleeve
-
-Install it with Homebrew:
+## Start it
 
 ```shell
-brew install spechtlabs/tap/sleeve
+mkdir -p sleeve-try/media sleeve-try/data && cd sleeve-try
+docker run --rm --name sleeve --user "$(id -u):$(id -g)" \
+  -p 127.0.0.1:8337:8337 \
+  -v "$PWD/media:/media" -v "$PWD/data:/data" \
+  ghcr.io/spechtlabs/sleeve:latest
 ```
 
-## Run it
+Open <http://localhost:8337>.
 
-Check that it works:
+## Drop an album
 
-```shell
-sleeve version
-```
+Drag the folder of a ripped CD onto the page. The bar shows where each file is, and the numbers next to it always add up to what you dropped.
 
-It prints the version you installed, the commit it was built from, and the platform.
+After a minute or two the album is in `media/Music/`, and **History** shows how sleeve recognized it.
+
+## Take it back
+
+Press **Undo** in History. The files move to the attic, and the library is empty again. Your own folder never changed: the browser sent copies.
 
 ## Next steps
 
-- [Install sleeve](/guides/install/) another way.
-- Look up every command in the [command line reference](/reference/cli/).
+- [Install it on a NAS](/guides/install/).
+- Read [how it decides](/understanding/overview/).

@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -59,9 +60,10 @@ func serve(cmd *cobra.Command, s *settings, listen, version string) error {
 		return humane.Wrap(err, "can't use $SLEEVE_ORIGINS", "Write full addresses, such as https://sleeve.example.ts.net.")
 	}
 	srv := &http.Server{Addr: listen, Handler: h, ReadHeaderTimeout: goodbye, BaseContext: nil}
-	failed := make(chan error, 3)
+	failed := make(chan error, 4)
 	go func() { failed <- e.Run(ctx) }()
 	go func() { failed <- e.Watch(ctx) }()
+	go func() { failed <- e.Backups(ctx, filepath.Join(s.data, "backup")) }()
 	go func() { failed <- srv.ListenAndServe() }()
 	log.InfoContext(ctx, "sleeve is ready", slog.String("address", listen), slog.Int("users", len(list("SLEEVE_USERS"))))
 	select {

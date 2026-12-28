@@ -3,7 +3,7 @@ name: Release
 # release-please keeps a release pull request open with the next version and
 # its changelog. Merging it tags the release and writes the GitHub release,
 # and GoReleaser then attaches the binaries, the signed checksums and the
-# Homebrew cask.
+# container image.
 #
 # go-project-template itself never releases: the release-please and
 # GoReleaser jobs skip in that repository, so the template doesn't tag
@@ -25,6 +25,7 @@ permissions:
   contents: write
   issues: write
   id-token: write
+  packages: write # the image
   pull-requests: write
 
 env:
@@ -136,11 +137,20 @@ jobs:
         uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.MISE_VERSION }}
-          install_args: go goreleaser cosign
+          install_args: go goreleaser cosign bun
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to the GitHub container registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Run GoReleaser
         run: goreleaser release --clean --config "${CONFIG}"
         env:
           CONFIG: ${{ github.event_name == 'workflow_dispatch' && format('{0}/goreleaser.yaml', runner.temp) || '.goreleaser.yaml' }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          HOMEBREW_TAP_GITHUB_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}

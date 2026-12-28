@@ -6,32 +6,35 @@ config:
   - type: doc-hero
     hero:
       name: sleeve
-      text: sleeve does one thing, and does it well
-      tagline: Replace this with one or two sentences on who sleeve is for and what it does for them.
+      text: Drop music in, find it in your library
+      tagline: sleeve runs on your NAS, works out what you dropped, and files it where Jellyfin reads it. When it isn't certain, it asks.
       image: /logo.png
       actions:
-        - text: Get started →
-          link: /getting-started/quick-start/
+        - text: Install it →
+          link: /guides/install/
           theme: brand
-          icon: mdi:rocket-launch
-        - text: Read the reference
-          link: /reference/cli/
+          icon: mdi:download
+        - text: How it decides
+          link: /understanding/overview/
           theme: alt
-          icon: mdi:book-open-page-variant
+          icon: mdi:scale-balance
 
   - type: features
-    title: Why sleeve?
-    description: Three to six reasons, each a short claim and a sentence that backs it up.
+    title: What you can rely on
     features:
-      - title: First reason
-        icon: mdi:numeric-1-circle-outline
-        details: What it does, and why that matters to the reader.
+      - title: Evidence, not guesses
+        icon: mdi:fingerprint
+        details: Disc layout, sound, or names and lengths that agree. You can read the reasons for every album.
 
-      - title: Second reason
-        icon: mdi:numeric-2-circle-outline
-        details: What it does, and why that matters to the reader.
+      - title: The audio stays the same
+        icon: mdi:waveform
+        details: sleeve compares the decoded samples before and after tagging. One difference, and the file stays out.
 
-      - title: Third reason
-        icon: mdi:numeric-3-circle-outline
-        details: What it does, and why that matters to the reader.
+      - title: The better copy wins
+        icon: mdi:swap-horizontal
+        details: A FLAC replaces the MP3. The old copy goes to the attic, and undo brings it back.
+
+      - title: Piles are fine
+        icon: mdi:file-tree
+        details: Thousands of recovered files without names become albums again.
 ---

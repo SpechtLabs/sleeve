@@ -7,10 +7,10 @@ export default defineUserConfig({
   base: "/",
   lang: "en-US",
   title: "sleeve",
-  description: "sleeve does one thing, and does it well",
+  description: "Sorts music into your library",
 
   head: [
-    ["meta", { name: "description", content: "sleeve does one thing, and does it well" }],
+    ["meta", { name: "description", content: "Sorts music into your library" }],
     ["link", { rel: "icon", type: "image/png", href: "/images/specht.png" }],
   ],
 
