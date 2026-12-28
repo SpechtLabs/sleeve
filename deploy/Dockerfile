@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # Builds sleeve with its web page. Both build stages run on the machine that
 # builds, so an image for another processor needs no emulation until the end.
-FROM --platform=$BUILDPLATFORM oven/bun:1.4.5-alpine AS web
+FROM --platform=$BUILDPLATFORM oven/bun:1.5.0-alpine AS web
 WORKDIR /src/web
 COPY web/package.json web/bun.lock web/bunfig.toml ./
 RUN bun install --frozen-lockfile
