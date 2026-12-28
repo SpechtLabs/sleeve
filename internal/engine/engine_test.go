@@ -100,6 +100,9 @@ func newBench(t *testing.T) *bench {
 	t.Helper()
 	t.Parallel()
 	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		if os.Getenv("CI") != "" {
+			t.Fatal("ffmpeg isn't installed")
+		}
 		t.Skip("ffmpeg isn't installed")
 	}
 	b := &bench{T: t, root: t.TempDir(), src: t.TempDir()}

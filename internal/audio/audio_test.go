@@ -16,6 +16,9 @@ import (
 func render(t *testing.T, name string, args ...string) string {
 	t.Helper()
 	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		if os.Getenv("CI") != "" {
+			t.Fatal("ffmpeg isn't installed")
+		}
 		t.Skip("ffmpeg isn't installed")
 	}
 	p := filepath.Join(t.TempDir(), name)
@@ -97,6 +100,9 @@ func TestNoAudio(t *testing.T) {
 
 func TestFingerprint(t *testing.T) {
 	if _, err := exec.LookPath("fpcalc"); err != nil {
+		if os.Getenv("CI") != "" {
+			t.Fatal("fpcalc isn't installed")
+		}
 		t.Skip("fpcalc isn't installed")
 	}
 	// Two melodies: a new note every half second, chosen by different rules.

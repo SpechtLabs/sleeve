@@ -23,15 +23,6 @@ on:
       - .markdownlint-cli2.yaml
       - .mise.toml
       - .github/workflows/docs-website.yaml
-  pull_request:
-    types: [opened, synchronize, reopened]
-    branches:
-      - main
-    paths:
-      - docs/**
-      - .markdownlint-cli2.yaml
-      - .mise.toml
-      - .github/workflows/docs-website.yaml
 
 # Each job installs the tools it needs with mise-action's install_args. Without
 # this, `mise run` installs every tool in .mise.toml first, gopls and delve
@@ -47,8 +38,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.sha }}
+  cancel-in-progress: false
 
 jobs:
   md:

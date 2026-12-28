@@ -119,6 +119,11 @@ jobs:
           key: go-test-${{ runner.os }}-${{ hashFiles('go.mod', 'go.sum') }}
           restore-keys: go-test-${{ runner.os }}-
 
+      # The tests make their own music and import it, which takes the real
+      # tools. In CI they fail without them rather than skip.
+      - name: Install ffmpeg and fpcalc
+        run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends ffmpeg libchromaprint-tools
+
       - name: Run tests
         run: mise run test
 
