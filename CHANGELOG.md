@@ -1,0 +1,32 @@
+# Changelog
+
+## 0.1.0 (2026-12-28)
+
+
+### Features
+
+* check audio files and write their tags ([88559e7](https://github.com/SpechtLabs/sleeve/commit/88559e711fb02ffb003b3006a284e6aedac1b862))
+* container image, and one question per waiting file ([a9c4f34](https://github.com/SpechtLabs/sleeve/commit/a9c4f34b22856552ba8b0c4ec3e93e6ac5ec490d))
+* cut CDs with a cue sheet into songs, and pause while a service is down ([89ab695](https://github.com/SpechtLabs/sleeve/commit/89ab69575a4f5ecc2484f28ffcea503a3db8404a))
+* file music in the library, with an inbox, undo and a web API ([9b0b648](https://github.com/SpechtLabs/sleeve/commit/9b0b648404f28b15b1e2d7ad1b4805402b3de007))
+* identify albums, singles and piles ([9c1ff5b](https://github.com/SpechtLabs/sleeve/commit/9c1ff5bf17b43bb4e3578b054b63a2439be47247))
+* show pictures in the attic, and try sleeve in a folder of its own ([c9a8c9b](https://github.com/SpechtLabs/sleeve/commit/c9a8c9bbd8850cf80ffdf54e011cc6612c8524ff))
+* **web:** the page for drops, inbox, history, attic and gaps ([c1c3dc5](https://github.com/SpechtLabs/sleeve/commit/c1c3dc516eda4cf4e1fd5f90251ea1d6b0dba17f))
+
+
+### Bug Fixes
+
+* **deps:** update module charm.land/fang/v2 to v2.1.0 ([#19](https://github.com/SpechtLabs/sleeve/issues/19)) ([87a2d07](https://github.com/SpechtLabs/sleeve/commit/87a2d07c9fe6f863651ad6f80c9937a9c632126a))
+* **deps:** update web page dependencies ([#21](https://github.com/SpechtLabs/sleeve/issues/21)) ([df6cc71](https://github.com/SpechtLabs/sleeve/commit/df6cc714eb24c3b84edf1253e9254bdad81c7aa2))
+* don't call the library complete when albums couldn't be checked ([3281fc5](https://github.com/SpechtLabs/sleeve/commit/3281fc5238b7df75f119e194348fd9dda470beb5))
+* drop lint exceptions that Linux doesn't need ([fe65bd6](https://github.com/SpechtLabs/sleeve/commit/fe65bd653ed28fbb1aad4037a4dcd5550c12ff2c))
+* pause a drop after half a minute without an answer, and say why ([993609c](https://github.com/SpechtLabs/sleeve/commit/993609cb14180933190c9c4874dd1ff078f296c4))
+* tell the mixes of one song apart by name ([b90bf91](https://github.com/SpechtLabs/sleeve/commit/b90bf91c0f12a7a8264d8cea2dc077cfb63896b1))
+* tidy go.mod and install bun for the release build ([5ec6844](https://github.com/SpechtLabs/sleeve/commit/5ec6844cc3169f2adbc6795ffb59abf1239c5c63))
+* undo brings a file you put aside back to the inbox ([2f0c9be](https://github.com/SpechtLabs/sleeve/commit/2f0c9bea5d421e20167d8c70a9fb4c28c51e2e35))
+* undo reopens the question you answered with the attic ([9bb6679](https://github.com/SpechtLabs/sleeve/commit/9bb6679c1ab6d8b216e603cf7b94a41610f7df86))
+
+
+### Performance Improvements
+
+* cut a CD in one pass and show it on the page ([23d0f7f](https://github.com/SpechtLabs/sleeve/commit/23d0f7f5fd6f3e64f9ea9ea3d606200afd08d46c))
