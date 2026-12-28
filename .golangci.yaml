@@ -122,7 +122,7 @@ linters:
       - linters:
           - golint-sl
         text: "^humaneerror:"
-        path: ^(internal/(acoustid|audio|cover|engine|library|match|musicbrainz|server|store|tags)|web)/
+        path: ^(internal/(acoustid|audio|cover|engine|library|match|music|musicbrainz|server|store|tags)|web)/
 
       # sleeve runs ffmpeg, ffprobe and fpcalc on files of a drop, always as
       # separate arguments and never through a shell. Paths that a browser

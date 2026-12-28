@@ -18,6 +18,8 @@ import (
 	"sync"
 	"time"
 	"unicode/utf16"
+
+	"github.com/spechtlabs/sleeve/internal/music"
 )
 
 const (
@@ -175,7 +177,7 @@ func (c *Client) fetch(ctx context.Context, path string, p params) ([]byte, erro
 			return nil, err
 		}
 	}
-	return nil, fmt.Errorf("MusicBrainz doesn't answer: %w", last)
+	return nil, fmt.Errorf("MusicBrainz: %w (%w)", music.ErrUnreachable, last)
 }
 
 // once sends one request. A wait above zero says that trying again is worth it.

@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -23,6 +24,9 @@ import (
 // single places a song without its album.
 func (e *Engine) single(ctx context.Context, d *store.Drop, row *store.File, x *match.Decision) error {
 	r, err := e.MB.Recording(ctx, x.Recording.ID)
+	if errors.Is(err, musicbrainz.ErrNotFound) { // AcoustID remembers recordings that MusicBrainz deleted
+		return &fileError{fmt.Errorf("MusicBrainz doesn't know the recording %s anymore", x.Recording.ID)}
+	}
 	if err != nil {
 		return fmt.Errorf("ask about %s: %w", row.Path, err)
 	}

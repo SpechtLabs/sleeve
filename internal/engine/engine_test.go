@@ -16,6 +16,7 @@ import (
 	"testing"
 
 	"github.com/spechtlabs/sleeve/internal/acoustid"
+	"github.com/spechtlabs/sleeve/internal/audio"
 	"github.com/spechtlabs/sleeve/internal/cover"
 	"github.com/spechtlabs/sleeve/internal/musicbrainz"
 	"github.com/spechtlabs/sleeve/internal/store"
@@ -430,5 +431,58 @@ func TestUploadStaysInsideItsFolder(t *testing.T) {
 	}
 	if _, have, err := b.e.Announce(t.Context(), "evil", []Announced{{Path: "a.mp3", Size: 1}, {Path: "b.mp3", Size: 1}}); err != nil || !slices.Equal(have, []string{"a.mp3"}) {
 		t.Errorf("resume: %v, %v", have, err)
+	}
+}
+
+func TestWholeCDWithCueSheet(t *testing.T) {
+	b := newBench(t)
+	rip := b.rip("songs", ".flac", 1, 2, 3, 4)
+	cd := filepath.Join(b.src, "cd")
+	if err := os.MkdirAll(cd, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	args, at, sheet := []string{"-nostdin", "-v", "error"}, 0, "\ufeffREM GENRE Rock\r\nPERFORMER \"Odile Marrow\"\r\nTITLE \"Glasshouse Weather\"\r\nFILE \"CD.wav\" WAVE\r\n"
+	for i, name := range titles {
+		args = append(args, "-i", filepath.Join(rip, fmt.Sprintf("%02d %s.flac", i+1, name)))
+		sheet += fmt.Sprintf("  TRACK %02d AUDIO\r\n    TITLE \"%s\"\r\n    INDEX 01 %02d:%02d:00\r\n", i+1, name, at/60, at%60)
+		at += seconds(i + 1)
+	}
+	args = append(args, "-filter_complex", "concat=n=4:v=0:a=1", "-c:a", "wavpack", filepath.Join(cd, "CD.wv"))
+	if out, err := exec.Command("ffmpeg", args...).CombinedOutput(); err != nil {
+		t.Fatalf("ffmpeg: %v\n%s", err, out)
+	}
+	if err := os.WriteFile(filepath.Join(cd, "CD.cue"), []byte(sheet), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	b.drop(cd)
+	b.want("library", b.library(), paths(".flac", 1, 2, 3, 4)...)
+	b.want("attic", b.attic(), "000001/CD.cue", "000001/CD.wv")
+	for i := range titles { // every song is the one that went into the CD
+		a, err := audio.JoinedMD5(t.Context(), filepath.Join(rip, fmt.Sprintf("%02d %s.flac", i+1, titles[i])))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c, err := audio.JoinedMD5(t.Context(), b.e.LibraryPath(paths(".flac", i+1)[0])); err != nil || a != c {
+			t.Errorf("song %d isn't the same: %v", i+1, err)
+		}
+	}
+}
+
+func TestReadCue(t *testing.T) {
+	for name, s := range map[string]string{
+		"songs are files already": "FILE \"a.wav\" WAVE\nTRACK 01 AUDIO\nINDEX 01 00:00:00\nFILE \"b.wav\" WAVE\nTRACK 02 AUDIO\nINDEX 01 00:00:00\n",
+		"data track":              "FILE \"a.bin\" BINARY\nTRACK 01 MODE1/2352\nINDEX 01 00:00:00\nTRACK 02 AUDIO\nINDEX 01 10:00:00\n",
+		"going backwards":         "FILE \"a.wav\" WAVE\nTRACK 01 AUDIO\nINDEX 01 05:00:00\nTRACK 02 AUDIO\nINDEX 01 03:00:00\nTRACK 03 AUDIO\nINDEX 01 02:00:00\n",
+		"no start":                "FILE \"a.wav\" WAVE\nTRACK 01 AUDIO\nTRACK 02 AUDIO\n",
+		"bad time":                "FILE \"a.wav\" WAVE\nTRACK 01 AUDIO\nINDEX 01 00:00:00\nTRACK 02 AUDIO\nINDEX 01 00:61:00\n",
+		"empty":                   "",
+	} {
+		if readCue([]byte(s)) != nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+	c := readCue([]byte("TITLE \"\xdcber\"\nFILE \"a.wav\" WAVE\nTRACK 01 AUDIO\nINDEX 00 00:00:00\nINDEX 01 00:02:00\nTRACK 02 AUDIO\nINDEX 01 01:00:37\n"))
+	if c == nil || c.title != "Über" || c.tracks[0].start != 0 || c.tracks[1].start != 60*75+37 {
+		t.Errorf("wrong: %+v", c)
 	}
 }

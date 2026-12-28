@@ -16,6 +16,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -358,4 +359,18 @@ func abs(x float64) float64 {
 		return -x
 	}
 	return x
+}
+
+// JoinedMD5 returns the checksum of the samples of several files in a row.
+func JoinedMD5(ctx context.Context, paths ...string) (string, error) {
+	sum := md5.New() //nolint:gosec // a checksum, not a secret
+	for _, p := range paths {
+		var stderr bytes.Buffer
+		cmd := exec.CommandContext(ctx, "ffmpeg", "-nostdin", "-v", "error", "-i", p, "-map", "0:a:0", "-f", "s32le", "-c:a", "pcm_s32le", "-")
+		cmd.Stdout, cmd.Stderr = sum, &stderr
+		if err := cmd.Run(); err != nil {
+			return "", fmt.Errorf("decode %s: %w: %s", filepath.Base(p), err, bytes.TrimSpace(stderr.Bytes()))
+		}
+	}
+	return hex.EncodeToString(sum.Sum(nil)), nil
 }

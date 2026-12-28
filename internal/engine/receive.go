@@ -53,6 +53,9 @@ func (e *Engine) receive(ctx context.Context, d *store.Drop) ([]*store.File, err
 	if len(known) > 0 && d.Others != nil && d.Bytes > 0 {
 		return known, nil // a restart: files that are done have already left the folder
 	}
+	if err := e.splitImages(ctx, root); err != nil {
+		return nil, err
+	}
 	var paths []string
 	d.Others, d.Bytes = map[string]int{}, 0
 	err = filepath.WalkDir(root, func(p string, de fs.DirEntry, err error) error {

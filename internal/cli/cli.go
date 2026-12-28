@@ -10,10 +10,14 @@ package cli
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"io"
 	"os"
 	"syscall"
 
 	"charm.land/fang/v2"
+	humane "github.com/sierrasoftworks/humane-errors-go"
 	"github.com/spf13/cobra"
 )
 
@@ -40,6 +44,22 @@ It never guesses: whatever isn't certain waits for you in the inbox.`,
 	return cmd
 }
 
+// explain prints an error with its cause and what to do about it.
+func explain(w io.Writer, styles fang.Styles, err error) {
+	fang.DefaultErrorHandler(w, styles, err)
+	var h humane.Error
+	if !errors.As(err, &h) {
+		return
+	}
+	if c := h.Cause(); c != nil {
+		_, _ = fmt.Fprintf(w, "  Why: %s\n", c)
+	}
+	for _, a := range h.Advice() {
+		_, _ = fmt.Fprintf(w, "  Try: %s\n", a)
+	}
+	_, _ = fmt.Fprintln(w)
+}
+
 // Execute runs cmd with args, styling help, usage and errors, and returns
 // the process's exit status: 1 when the command failed, after printing why,
 // and 0 otherwise. An interrupt or SIGTERM cancels the context the command
@@ -51,6 +71,7 @@ func Execute(ctx context.Context, cmd *cobra.Command, args []string) int {
 	// fang's --version flag is off.
 	err := fang.Execute(ctx, cmd,
 		fang.WithoutVersion(),
+		fang.WithErrorHandler(explain),
 		fang.WithNotifySignal(os.Interrupt, syscall.SIGTERM),
 	)
 	if err != nil {

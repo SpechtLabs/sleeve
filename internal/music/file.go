@@ -2,9 +2,14 @@
 package music
 
 import (
+	"errors"
 	"slices"
 	"strings"
 )
+
+// ErrUnreachable means that a service on the internet doesn't answer. The
+// work can go on later.
+var ErrUnreachable = errors.New("no answer")
 
 // Tags are the fields sleeve reads from a dropped file. They're hints, never
 // proof.

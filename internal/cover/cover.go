@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/spechtlabs/sleeve/internal/music"
 	"golang.org/x/image/draw"
 	_ "golang.org/x/image/webp" // and some are WebP
 )
@@ -90,7 +91,7 @@ func (c *Client) get(ctx context.Context, path string) ([]byte, error) {
 		case <-time.After(time.Second << try):
 		}
 	}
-	return nil, fmt.Errorf("the Cover Art Archive doesn't answer: %w", last)
+	return nil, fmt.Errorf("the Cover Art Archive: %w (%w)", music.ErrUnreachable, last)
 }
 
 func (c *Client) once(ctx context.Context, url string) (img []byte, again bool, err error) {

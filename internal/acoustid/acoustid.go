@@ -135,7 +135,7 @@ func (c *Client) fetch(ctx context.Context, f *music.File) ([]Hit, error) {
 			return nil, err
 		}
 	}
-	return nil, fmt.Errorf("AcoustID doesn't answer: %w", last)
+	return nil, fmt.Errorf("AcoustID: %w (%w)", music.ErrUnreachable, last)
 }
 
 func (a *answer) hits() []Hit {

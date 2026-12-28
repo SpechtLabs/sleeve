@@ -15,6 +15,7 @@ import (
 	"github.com/spechtlabs/sleeve/internal/acoustid"
 	"github.com/spechtlabs/sleeve/internal/cover"
 	"github.com/spechtlabs/sleeve/internal/match"
+	"github.com/spechtlabs/sleeve/internal/music"
 	"github.com/spechtlabs/sleeve/internal/musicbrainz"
 	"github.com/spechtlabs/sleeve/internal/store"
 )
@@ -110,7 +111,7 @@ func (e *Engine) Wake() {
 	}
 }
 
-const idlePoll = 30 * time.Second
+const idlePoll = time.Minute
 
 // Run processes drops until the context ends. First it finishes what a crash
 // interrupted.
@@ -194,6 +195,11 @@ func (e *Engine) Process(ctx context.Context, d *store.Drop) error {
 	err := e.process(ctx, d)
 	if ctx.Err() != nil {
 		return ctx.Err() // it continues after the restart
+	}
+	if errors.Is(err, music.ErrUnreachable) {
+		e.Log.WarnContext(ctx, "drop is paused", slog.Int64("drop", d.ID), slog.Any("error", err))
+		d.State, d.Message = store.DropWaiting, "MusicBrainz, AcoustID or the Cover Art Archive doesn't answer. sleeve tries again every minute."
+		return e.setDrop(ctx, d)
 	}
 	d.State, d.Finished = store.DropDone, time.Now().Unix()
 	if err != nil {
