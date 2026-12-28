@@ -1,7 +1,7 @@
 # The released image. GoReleaser puts the binaries it built for the archives
 # into the build context, one directory per platform. deploy/Dockerfile builds
 # the same image from source.
-FROM alpine:3.24
+FROM alpine:3.25
 ARG TARGETPLATFORM
 RUN apk add --no-cache ffmpeg chromaprint ca-certificates tzdata
 COPY $TARGETPLATFORM/sleeve /usr/local/bin/sleeve
