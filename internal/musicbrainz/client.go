@@ -51,6 +51,7 @@ type Client struct {
 	userAgent string
 	last      time.Time
 	mu        sync.Mutex
+	interval  time.Duration
 	offline   bool
 }
 
@@ -60,13 +61,17 @@ type Option func(*Client)
 // WithBase points the client at another server.
 func WithBase(base string) Option { return func(c *Client) { c.base = base } }
 
+// WithInterval changes the pause between requests. Only a server of your own
+// may be asked faster than once a second.
+func WithInterval(d time.Duration) Option { return func(c *Client) { c.interval = d } }
+
 // Offline makes the client answer from the cache only.
 func Offline() Option { return func(c *Client) { c.offline = true } }
 
 // New returns a client. MusicBrainz asks for a user agent that names the
 // application.
 func New(cache Cache, userAgent string, opts ...Option) *Client {
-	c := &Client{cache: cache, http: &http.Client{Timeout: longestWait}, base: defaultBase, userAgent: userAgent}
+	c := &Client{cache: cache, http: &http.Client{Timeout: longestWait}, base: defaultBase, userAgent: userAgent, interval: interval}
 	for _, o := range opts {
 		o(c)
 	}
@@ -154,7 +159,7 @@ func (c *Client) fetch(ctx context.Context, path string, p params) ([]byte, erro
 	defer c.mu.Unlock()
 	var last error
 	for try := range attempts {
-		if err := sleep(ctx, time.Until(c.last.Add(interval))); err != nil {
+		if err := sleep(ctx, time.Until(c.last.Add(c.interval))); err != nil {
 			return nil, err
 		}
 		c.last = time.Now()

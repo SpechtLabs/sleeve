@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>crate, window mock</title>
+<!--
+  A picture of the Mac app's main window states, drawn in HTML. It is a mock: the app itself is SwiftUI
+  with native controls, and this page only shows layout, hierarchy and copy. Nothing here is clickable
+  except the theme switch. Artists and albums are invented. ?theme=dark or ?theme=light.
+-->
+<style>
+:root {
+  color-scheme: light;
+  --desk: #e4e6e2; --win: #ffffff; --side: #eceeeb; --text: #1d1d1f; --text2: #62666b; --text3: #8b8f94;
+  --sep: #dcdfda; --ctl: #f0f1ee; --ctl-edge: #cfd3cd; --sel: #e3e6e1; --accent: #d94f00; --accent-fill: #f05a00; --on-accent: #1d1d1f;
+  --wash: #fff0e4; --red: #c4281c; --green: #1f7a45; --free: #e9ebe7; --other: #9aa0a5; --stay: #2b2f33; --shadow: 0 30px 60px rgb(0 0 0 / 0.22), 0 0 0 1px rgb(0 0 0 / 0.12);
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --desk: #0e0f11; --win: #1e2023; --side: #26292d; --text: #f2f2f0; --text2: #a9adb1; --text3: #7d8287;
+  --sep: #34383c; --ctl: #2e3236; --ctl-edge: #454a4f; --sel: #33373c; --accent: #ff8a47; --accent-fill: #ff7a2e; --on-accent: #1d1d1f;
+  --wash: #3a2618; --red: #ff8f88; --green: #63cf8f; --free: #2c3034; --other: #6f757a; --stay: #e6e7e4; --shadow: 0 30px 60px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.14);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--desk); color: var(--text); font: 13px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+h1, h2, h3, p, ul { margin: 0; padding: 0; } ul { list-style: none; }
+.page { max-width: 1080px; margin: 0 auto; padding: 40px 24px 80px; display: grid; gap: 56px; }
+.intro { display: flex; justify-content: space-between; gap: 24px; align-items: end; flex-wrap: wrap; }
+.intro h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.01em; }
+.intro p { color: var(--text2); max-width: 62ch; font-size: 15px; margin-top: 6px; }
+.intro button { font: inherit; padding: 5px 12px; border-radius: 8px; border: 1px solid var(--ctl-edge); background: var(--win); color: var(--text); }
+figure { margin: 0; display: grid; gap: 14px; }
+figcaption { font-size: 15px; max-width: 70ch; } figcaption b { font-weight: 650; } figcaption span { color: var(--text2); }
+.mockflag { font-size: 11px; color: var(--text3); border: 1px dashed var(--text3); padding: 1px 6px; border-radius: 4px; margin-left: 8px; vertical-align: 2px; }
+
+.win { background: var(--win); border-radius: 18px; box-shadow: var(--shadow); overflow: hidden; display: grid; grid-template-columns: 208px minmax(0, 1fr); min-height: 560px; position: relative; }
+.win.solo { grid-template-columns: 1fr; min-height: 0; max-width: 620px; }
+.side { background: var(--side); margin: 8px 0 8px 8px; border-radius: 12px; padding: 12px 8px; display: flex; flex-direction: column; gap: 2px; }
+.lights { display: flex; gap: 8px; padding: 4px 6px 16px; } .lights i { width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; } .lights i:nth-child(2) { background: #febc2e; } .lights i:nth-child(3) { background: #28c840; }
+.side h3 { font-size: 11px; font-weight: 600; color: var(--text3); padding: 10px 8px 4px; }
+.side li { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 7px; } .side li.on { background: var(--sel); font-weight: 600; }
+.side li .n { margin-left: auto; color: var(--text2); font-variant-numeric: tabular-nums; }
+.side li .n.hot { background: var(--accent-fill); color: var(--on-accent); font-weight: 700; border-radius: 9px; padding: 0 6px; min-width: 18px; text-align: center; }
+.sym { width: 16px; height: 16px; flex: none; color: var(--text2); } .sym.acc { color: var(--accent); }
+.device { margin-top: auto; padding: 10px 8px 4px; border-top: 1px solid var(--sep); display: grid; gap: 2px; } .device b { font-weight: 600; } .device span { color: var(--text2); font-size: 11px; }
+.main { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-width: 0; }
+.bar { display: flex; align-items: center; gap: 10px; padding: 10px 14px; }
+.bar .title { margin-right: auto; } .bar .title b { display: block; font-size: 15px; font-weight: 700; } .bar .title span { color: var(--text2); font-size: 11px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 14px; background: var(--ctl); border: 1px solid var(--ctl-edge); white-space: nowrap; }
+.pill.go { background: var(--accent-fill); border-color: transparent; color: var(--on-accent); font-weight: 650; }
+.pill.search { width: 150px; color: var(--text3); }
+.pill.off { opacity: 0.45; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th { text-align: left; font-weight: 500; color: var(--text2); font-size: 11px; padding: 4px 8px; border-bottom: 1px solid var(--sep); border-top: 1px solid var(--sep); }
+td { padding: 5px 8px; border-bottom: 1px solid var(--sep); vertical-align: middle; white-space: nowrap; }
+td:first-child, th:first-child { padding-left: 14px; width: 20px; } td.r, th.r { text-align: right; padding-right: 14px; }
+tr.artist td { font-weight: 650; } tr.album td:nth-child(3) { padding-left: 30px; } tr.off td { color: var(--text3); }
+tr.sel td { background: var(--sel); }
+.chg { width: 14px; font-weight: 700; color: var(--accent); text-align: center; }
+.box { width: 14px; height: 14px; border-radius: 4px; border: 1px solid var(--ctl-edge); background: var(--win); display: inline-grid; place-items: center; vertical-align: -2px; }
+.box.on, .box.mix { background: var(--stay); border-color: var(--stay); } .box svg { width: 10px; height: 10px; color: var(--win); }
+.note { color: var(--text2); font-size: 11px; margin-left: 8px; }
+.tri { display: inline-block; width: 10px; color: var(--text3); font-size: 9px; margin-right: 4px; }
+.foot { padding: 12px 14px 14px; border-top: 1px solid var(--sep); display: grid; gap: 8px; }
+.cap { display: flex; height: 16px; border-radius: 5px; overflow: hidden; background: var(--free); gap: 1px; }
+.cap i { display: block; } .c-stay { background: var(--stay); } .c-add { background: var(--accent-fill); } .c-other { background: var(--other); }
+.c-rem { background: repeating-linear-gradient(-45deg, var(--stay) 0 2px, var(--free) 2px 5px); }
+.c-over { background: repeating-linear-gradient(-45deg, var(--red) 0 3px, transparent 3px 6px); outline: 1.5px solid var(--red); outline-offset: -1.5px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--text2); font-size: 11px; } .legend b { color: var(--text); font-weight: 600; }
+.legend span { display: inline-flex; gap: 5px; align-items: center; } .legend i { width: 9px; height: 9px; border-radius: 2px; }
+.legend .end { margin-left: auto; color: var(--text); font-weight: 600; }
+.prog { height: 6px; border-radius: 3px; background: var(--free); overflow: hidden; } .prog i { display: block; height: 100%; background: var(--accent-fill); }
+.row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; } .row .grow { margin-right: auto; }
+.insp { border-left: 1px solid var(--sep); padding: 14px; display: grid; gap: 12px; align-content: start; width: 250px; }
+.split { display: grid; grid-template-columns: minmax(0, 1fr) auto; min-height: 0; }
+.group { padding: 10px 14px 4px; font-weight: 650; display: flex; gap: 8px; align-items: baseline; } .group span { color: var(--text2); font-weight: 400; }
+.lines li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 8px; padding: 5px 14px; border-bottom: 1px solid var(--sep); } .lines li span:last-child { color: var(--text2); }
+.center { display: grid; place-items: center; text-align: center; padding: 40px; } .center > div { display: grid; gap: 10px; justify-items: center; max-width: 44ch; }
+.center h2 { font-size: 20px; font-weight: 700; } .center p { color: var(--text2); }
+.alert { position: absolute; inset: 0; background: rgb(0 0 0 / 0.28); display: grid; place-items: center; }
+.alert > div { width: 300px; background: var(--win); border-radius: 22px; padding: 20px; display: grid; gap: 10px; box-shadow: var(--shadow); text-align: left; }
+.alert h2 { font-size: 14px; font-weight: 700; } .alert p { color: var(--text2); font-size: 12px; }
+.alert .pill { justify-content: center; height: 30px; width: 100%; } .pill.plain { background: var(--ctl); } .pill.destr { color: var(--red); }
+.ipod { width: 52px; height: 86px; border-radius: 8px; border: 2px solid var(--text2); position: relative; } .ipod::before { content: ""; position: absolute; left: 7px; right: 7px; top: 7px; height: 28px; border: 2px solid var(--text2); border-radius: 2px; } .ipod::after { content: ""; position: absolute; left: 11px; bottom: 9px; width: 26px; height: 26px; border: 2px solid var(--text2); border-radius: 50%; }
+.banner { margin: 0 14px 10px; padding: 8px 12px; border-radius: 10px; background: var(--wash); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; } .banner b { font-weight: 650; } .banner .pill { margin-left: auto; height: 24px; } .banner > span:first-child { flex: 1 1 60%; }
+.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
+@media (max-width: 760px) {
+  .page { padding: 24px 12px 60px; gap: 40px; } .win { grid-template-columns: 1fr; min-height: 0; } .side, .insp, .hide-s { display: none; } .split { grid-template-columns: 1fr; }
+  .two { grid-template-columns: 1fr; } td.opt, th.opt { display: none; } .pill.search { display: none; } td { white-space: normal; } .legend .end { margin-left: 0; flex-basis: 100%; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+  <symbol id="s-check" viewBox="0 0 16 16"><path d="M3 8.5 6.5 12 13 4.5" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="s-list" viewBox="0 0 16 16"><path d="M2 4h2M6 4h8M2 8h2M6 8h8M2 12h2M6 12h8" stroke="currentColor" stroke-width="1.6" fill="none"/></symbol>
+  <symbol id="s-diff" viewBox="0 0 16 16"><path d="M8 2v6M5 5h6M5 12h6" stroke="currentColor" stroke-width="1.8" fill="none"/></symbol>
+  <symbol id="s-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 4.5V8l2.5 1.5" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+  <symbol id="s-eject" viewBox="0 0 16 16"><path d="M8 3 13.5 9.5h-11zM3 12h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+  <symbol id="s-sync" viewBox="0 0 16 16"><path d="M3 8a5 5 0 0 1 8.5-3.5L13 6M13 8a5 5 0 0 1-8.5 3.5L3 10M13 3v3h-3M3 13v-3h3" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+  <symbol id="s-dash" viewBox="0 0 16 16"><path d="M4 8h8" stroke="currentColor" stroke-width="2"/></symbol>
+</defs></svg>
+
+<div class="page">
+  <div class="intro"><div><h1>crate <span class="mockflag">mock, not the app</span></h1><p>Window states of the Mac app that fills an iPod from the library sleeve keeps. Drawn in HTML to show layout and copy. The real thing is SwiftUI with system controls; see ../design.md.</p></div><button id="theme">Switch theme</button></div>
+
+  <figure>
+    <figcaption><b>1. Selection, with changes waiting.</b> <span>Ticks decide what goes on. The bar at the bottom shows the iPod as it will be after the next sync, and orange is only ever "this will change".</span></figcaption>
+    <div class="win">
+      <aside class="side"><div class="lights"><i></i><i></i><i></i></div>
+        <h3 style="padding-top:0">Marlow's iPod</h3><ul><li class="on"><svg class="sym"><use href="#s-list"/></svg>Selection</li><li><svg class="sym acc"><use href="#s-diff"/></svg>Changes<span class="n hot">14</span></li><li><svg class="sym"><use href="#s-clock"/></svg>Past syncs</li></ul>
+        <h3>Library</h3><ul><li>Artists<span class="n">61</span></li><li>Albums<span class="n">191</span></li><li>Singles<span class="n">147</span></li></ul>
+        </aside>
+      <div class="main">
+        <div class="bar"><div class="title"><b>Selection</b><span>Marlow's iPod, connected. Last synced 3 days ago.</span></div><span class="pill search">Search</span><span class="pill"><svg class="sym"><use href="#s-eject"/></svg>Eject</span><span class="pill go"><svg class="sym" style="color:inherit"><use href="#s-sync"/></svg>Sync 14 changes</span></div>
+        <div style="overflow:hidden"><table>
+          <thead><tr><th></th><th></th><th>Name</th><th class="opt">Tracks</th><th class="opt">In the library</th><th class="opt">On the iPod as</th><th class="r">Size</th></tr></thead>
+          <tbody>
+            <tr class="artist"><td class="chg"></td><td><span class="box on"><svg><use href="#s-check"/></svg></span></td><td><span class="tri">▶</span>Harbour Static</td><td class="opt">31</td><td class="opt"></td><td class="opt"></td><td class="r">412 MB</td></tr>
+            <tr class="artist"><td class="chg"></td><td><span class="box"></span></td><td><span class="tri">▶</span>Kiln &amp; Tide</td><td class="opt">10</td><td class="opt"></td><td class="opt"></td><td class="r">0 MB</td></tr>
+            <tr class="artist"><td class="chg">+</td><td><span class="box on"><svg><use href="#s-check"/></svg></span></td><td><span class="tri">▼</span>Odile Marrow</td><td class="opt">16</td><td class="opt"></td><td class="opt"></td><td class="r">518 MB</td></tr>
+            <tr class="album sel"><td class="chg">+</td><td><span class="box on"><svg><use href="#s-check"/></svg></span></td><td>Glasshouse Weather (2019)</td><td class="opt">14</td><td class="opt">FLAC, 24 bit</td><td class="opt">Apple Lossless, 16 bit</td><td class="r">498 MB</td></tr>
+            <tr class="album"><td class="chg"></td><td><span class="box on"><svg><use href="#s-check"/></svg></span></td><td>Singles</td><td class="opt">2</td><td class="opt">MP3</td><td class="opt">MP3, as it is</td><td class="r">20 MB</td></tr>
+            <tr class="artist"><td class="chg"></td><td><span class="box on"><svg><use href="#s-check"/></svg></span></td><td><span class="tri">▶</span>The Paper Meridians</td><td class="opt">11</td><td class="opt"></td><td class="opt"></td><td class="r">312 MB</td></tr>
+            <tr class="artist"><td class="chg">−</td><td><span class="box mix"><svg><use href="#s-dash"/></svg></span></td><td><span class="tri">▼</span>Vesper Lanes</td><td class="opt">26</td><td class="opt"></td><td class="opt"></td><td class="r">431 MB</td></tr>
+            <tr class="album"><td class="chg"></td><td><span class="box on"><svg><use href="#s-check"/></svg></span></td><td>Salt Year (Japan edition) (2009)</td><td class="opt">14</td><td class="opt">FLAC, 16 bit</td><td class="opt">Apple Lossless</td><td class="r">431 MB</td></tr>
+            <tr class="album off"><td class="chg">−</td><td><span class="box"></span></td><td>Salt Year (2009)<span class="note">all 12 tracks are on the Japan edition</span></td><td class="opt">12</td><td class="opt">FLAC, 16 bit</td><td class="opt">stays home</td><td class="r">0 MB</td></tr>
+            <tr class="artist"><td class="chg"></td><td><span class="box on"><svg><use href="#s-check"/></svg></span></td><td><span class="tri">▶</span>Wren Okafor</td><td class="opt">12</td><td class="opt"></td><td class="opt"></td><td class="r">44 MB</td></tr>
+          </tbody></table></div>
+        <div class="foot">
+          <div class="cap" role="img" aria-label="After the next sync: 63.1 of 148 GB used"><i class="c-stay" style="flex:58.3"></i><i class="c-rem" style="flex:1.6"></i><i class="c-add" style="flex:4.8"></i><i class="c-other" style="flex:1.2"></i><i style="flex:82.1"></i></div>
+          <div class="legend"><span><i class="c-stay"></i><b>58.3 GB</b> stays</span><span><i class="c-add"></i><b>4.8 GB</b> will be added</span><span><i class="c-rem"></i><b>0.4 GB</b> will be removed</span><span><i class="c-other"></i><b>1.2 GB</b> not from crate</span><span class="end">After the next sync: 84.9 GB free of 148 GB</span></div>
+        </div>
+      </div>
+    </div>
+  </figure>
+
+  <figure>
+    <figcaption><b>2. Changes, read before they happen.</b> <span>The same list is the plan before a sync, the progress during it and the record afterwards. Each line says why.</span></figcaption>
+    <div class="win">
+      <aside class="side"><div class="lights"><i></i><i></i><i></i></div>
+        <h3 style="padding-top:0">Marlow's iPod</h3><ul><li><svg class="sym"><use href="#s-list"/></svg>Selection</li><li class="on"><svg class="sym acc"><use href="#s-diff"/></svg>Changes<span class="n hot">14</span></li><li><svg class="sym"><use href="#s-clock"/></svg>Past syncs</li></ul>
+        <h3>Library</h3><ul><li>Artists<span class="n">61</span></li><li>Albums<span class="n">191</span></li><li>Singles<span class="n">147</span></li></ul>
+        </aside>
+      <div class="main">
+        <div class="bar"><div class="title"><b>Changes</b><span>Syncing since 21:04. Don't unplug yet.</span></div><span class="pill off"><svg class="sym"><use href="#s-eject"/></svg>Eject</span><span class="pill">Stop after this track</span></div>
+        <div>
+          <div class="group">Add 9 albums <span>148 tracks, 4.8 GB</span></div>
+          <ul class="lines">
+            <li><svg class="sym" style="color:var(--green)"><use href="#s-check"/></svg><span>The Paper Meridians, Low Sun Motel<br><span class="note" style="margin:0">Better copy in the library: MP3 became FLAC. 11 tracks converted to Apple Lossless.</span></span><span>done</span></li>
+            <li><span class="chg">+</span><span><b style="font-weight:600">Odile Marrow, Glasshouse Weather</b><br><span class="note" style="margin:0">New in the library. Converting track 6 of 14, Tidewrack.</span></span><span>6 of 14</span></li>
+            <li><span class="chg">+</span><span>Harbour Static, Night Ferry Timetable<br><span class="note" style="margin:0">You ticked it. 12 MP3s copied as they are.</span></span><span>waiting</span></li>
+          </ul>
+          <div class="group">Remove 1 album <span>12 tracks, 0.4 GB</span></div>
+          <ul class="lines"><li><span class="chg">−</span><span>Vesper Lanes, Salt Year (2009)<br><span class="note" style="margin:0">Smaller edition. Everything on it is on the Japan edition, which stays.</span></span><span>waiting</span></li></ul>
+          <div class="group">Update 4 albums <span>tags and covers only, no audio is copied</span></div>
+        </div>
+        <div class="foot">
+          <div class="prog"><i style="width:27%"></i></div>
+          <div class="row"><span class="grow"><b style="font-weight:650">43 of 160 tracks.</b> About 11 minutes left.</span><span style="color:var(--text2)">Stopping is safe: finished tracks stay, and the next sync carries on from here.</span></div>
+        </div>
+      </div>
+    </div>
+  </figure>
+
+  <div class="two">
+    <figure>
+      <figcaption><b>3. First run.</b> <span>One question, then the app scans.</span></figcaption>
+      <div class="win solo"><div class="main"><div class="lights" style="padding:14px 14px 0"><i></i><i></i><i></i></div><div class="center"><div>
+        <h2>Where does your music live?</h2><p>Pick the folder sleeve keeps tidy, usually Music on your NAS. crate only reads it and never changes a file there.</p><span class="pill go">Choose library folder…</span><p style="font-size:11px">You can change this later in Settings.</p></div></div></div></div>
+    </figure>
+    <figure>
+      <figcaption><b>4. No iPod connected.</b> <span>The selection stays editable; the bar remembers the last sync.</span></figcaption>
+      <div class="win solo"><div class="main"><div class="bar"><div class="lights" style="padding:0 6px 0 0"><i></i><i></i><i></i></div><div class="title"><b>Selection</b><span>2,443 of 2,565 tracks ticked</span></div><span class="pill off">Sync</span></div><div class="center" style="padding:28px"><div><div class="ipod"></div><h2>No iPod connected</h2><p>Plug it in to sync. You can still choose what goes on, and crate will show the changes when the iPod is back.</p></div></div>
+        <div class="foot"><div class="cap" style="opacity:.55"><i class="c-stay" style="flex:59.9"></i><i class="c-other" style="flex:1.2"></i><i style="flex:86.9"></i></div><div class="legend"><span>As of the last sync, 3 days ago</span><span class="end">88.1 GB free of 148 GB</span></div></div></div></div>
+    </figure>
+  </div>
+
+  <div class="two">
+    <figure>
+      <figcaption><b>5. An iPod crate hasn't seen before.</b> <span>Three plain choices, the safe one first. Nothing is erased without the last button.</span></figcaption>
+      <div class="win solo" style="min-height:380px"><div class="main"><div class="bar"><div class="lights" style="padding:0 6px 0 0"><i></i><i></i><i></i></div><div class="title"><b>Selection</b><span>Ines's iPod</span></div></div><div></div></div>
+        <div class="alert"><div><h2>This iPod has music crate didn't put there</h2><p>Ines's iPod holds 1,204 songs from another library. crate can add your selection next to them, or leave the iPod alone.</p><span class="pill go">Keep its music and add mine</span><span class="pill plain">Don't touch this iPod</span><span class="pill plain destr">Erase it and start fresh…</span></div></div></div>
+    </figure>
+    <figure>
+      <figcaption><b>6. Done.</b> <span>What changed, with a count that adds up, and the way out.</span></figcaption>
+      <div class="win solo"><div class="main"><div class="bar"><div class="lights" style="padding:0 6px 0 0"><i></i><i></i><i></i></div><div class="title"><b>Changes</b><span>Synced today at 21:19, in 15 minutes</span></div><span class="pill go"><svg class="sym" style="color:inherit"><use href="#s-eject"/></svg>Eject</span></div>
+        <div><div class="banner"><span><b>1 track didn't make it.</b> Slipway.mp3 couldn't be read from the library. Everything else is on the iPod.</span><span class="pill">Show</span></div>
+          <div class="group">160 tracks <span>= 147 added + 12 removed + 1 failed</span></div>
+          <ul class="lines"><li><svg class="sym" style="color:var(--green)"><use href="#s-check"/></svg><span>Added 9 albums<br><span class="note" style="margin:0">113 converted to Apple Lossless, 34 copied as they are</span></span><span>4.7 GB</span></li><li><svg class="sym" style="color:var(--green)"><use href="#s-check"/></svg><span>Removed Salt Year (2009)</span><span>0.4 GB</span></li><li><svg class="sym" style="color:var(--green)"><use href="#s-check"/></svg><span>Updated tags and covers on 4 albums</span><span></span></li></ul></div>
+        <div class="foot"><div class="cap"><i class="c-stay" style="flex:63"></i><i class="c-other" style="flex:1.2"></i><i style="flex:83.8"></i></div><div class="legend"><span><i class="c-stay"></i><b>63.0 GB</b> from crate</span><span><i class="c-other"></i><b>1.2 GB</b> not from crate</span><span class="end">85.0 GB free of 148 GB</span></div></div></div></div>
+    </figure>
+  </div>
+
+  <div class="two">
+    <figure>
+      <figcaption><b>7. Too much for the iPod.</b> <span>The bar runs over, Sync is off, and the text says by how much.</span></figcaption>
+      <div class="win solo"><div class="main"><div class="bar"><div class="lights" style="padding:0 6px 0 0"><i></i><i></i><i></i></div><div class="title"><b>Selection</b><span>Everything ticked</span></div><span class="pill off">Sync</span></div>
+        <div class="foot" style="border-top:0"><div class="cap"><i class="c-stay" style="flex:58.3"></i><i class="c-add" style="flex:88.5"></i><i class="c-other" style="flex:1.2"></i><i class="c-over" style="flex:9"></i></div><div class="legend"><span><i class="c-stay"></i><b>58.3 GB</b> stays</span><span><i class="c-add"></i><b>97.5 GB</b> will be added</span><span class="end" style="color:var(--red)">9.0 GB too much. Untick something to sync.</span></div></div></div></div>
+    </figure>
+    <figure>
+      <figcaption><b>8. Fallback: a folder for the Music app.</b> <span>Same window. The destination is a folder, and the last step is yours.</span></figcaption>
+      <div class="win solo"><div class="main"><div class="bar"><div class="lights" style="padding:0 6px 0 0"><i></i><i></i><i></i></div><div class="title"><b>Changes</b><span>Folder: ~/Music/crate</span></div><span class="pill go">Fill folder with 14 changes</span></div>
+        <div><div class="banner"><span><b>The folder is ready.</b> Now sync the iPod in Finder; crate can't do that part.</span><span class="pill">Open the iPod in Finder</span></div></div>
+        <div class="foot"><div class="cap"><i class="c-stay" style="flex:63"></i><i style="flex:85"></i></div><div class="legend"><span><i class="c-stay"></i><b>63.0 GB</b> in the folder</span><span class="end">Fits an iPod with 148 GB</span></div></div></div></div>
+    </figure>
+  </div>
+</div>
+<script>
+const p = new URLSearchParams(location.search), r = document.documentElement;
+r.dataset.theme = p.get("theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+document.getElementById("theme").onclick = () => { r.dataset.theme = r.dataset.theme === "dark" ? "light" : "dark"; };
+</script>
+</body>
+</html>

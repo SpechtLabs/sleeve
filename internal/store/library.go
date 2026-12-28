@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/spechtlabs/sleeve/internal/music"
@@ -54,12 +55,23 @@ type Change struct {
 	Removed  []Track      `json:"removed,omitempty"`
 	Attic    []AtticEntry `json:"attic,omitempty"`   // new entries
 	Emptied  []AtticEntry `json:"emptied,omitempty"` // entries that leave the attic
-	Files    []int64      `json:"files,omitempty"`   // files of the drop that this settles
-	ID       int64        `json:"id"`
-	DropID   int64        `json:"drop"`
-	Undoes   int64        `json:"undoes,omitempty"`
-	Created  int64        `json:"created"`
-	Undone   int64        `json:"undone"`
+	// Spent are dropped files whose audio is in the library now, sample for
+	// sample. They're removed after the change.
+	Spent   []string  `json:"spent,omitempty"`
+	Settled []Settled `json:"settled,omitempty"` // files of drops whose fate this decides
+	ID      int64     `json:"id"`
+	DropID  int64     `json:"drop"`
+	Undoes  int64     `json:"undoes,omitempty"`
+	Created int64     `json:"created"`
+	Undone  int64     `json:"undone"`
+}
+
+// Settled is the new state of a dropped file.
+type Settled struct {
+	State  string `json:"state"`
+	Note   string `json:"note,omitempty"`
+	Result string `json:"result,omitempty"`
+	ID     int64  `json:"id"`
 }
 
 // States of a change.
@@ -79,8 +91,10 @@ func (s *Store) PlanChange(ctx context.Context, c *Change) error {
 	if err != nil {
 		return fmt.Errorf("plan change: %w", err)
 	}
-	c.ID, err = res.LastInsertId()
-	return err
+	if c.ID, err = res.LastInsertId(); err != nil {
+		return fmt.Errorf("plan change: %w", err)
+	}
+	return nil
 }
 
 // FinishChange records that all renames are done and updates the library.
@@ -106,6 +120,11 @@ func (s *Store) FinishChange(ctx context.Context, c *Change) error {
 				return err
 			}
 		}
+		for _, f := range c.Settled {
+			if _, err := tx.ExecContext(ctx, `UPDATE files SET state = ?, note = ?, result = ? WHERE id = ?`, f.State, f.Note, f.Result, f.ID); err != nil {
+				return err
+			}
+		}
 		if c.Undoes > 0 {
 			if _, err := tx.ExecContext(ctx, `UPDATE changes SET undone = unixepoch() WHERE id = ?`, c.Undoes); err != nil {
 				return err
@@ -121,8 +140,8 @@ func addTrack(ctx context.Context, tx *sql.Tx, t *Track) error {
 	if err != nil {
 		return err
 	}
-	_, err = tx.ExecContext(ctx, `INSERT OR REPLACE INTO tracks (path, dir, artist, release_group, recording, body) VALUES (?, ?, ?, ?, ?, ?)`,
-		t.Path, t.Dir, text.Key(t.Tags.AlbumArtist), t.Tags.ReleaseGroup, t.Tags.Recording, body)
+	_, err = tx.ExecContext(ctx, `INSERT OR REPLACE INTO tracks (path, dir, artist, release_group, recording, sample, body) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		t.Path, t.Dir, text.Key(t.Tags.AlbumArtist), t.Tags.ReleaseGroup, t.Tags.Recording, t.File.SampleMD5, body)
 	return err
 }
 
@@ -179,6 +198,37 @@ func (s *Store) History(ctx context.Context, before int64, limit int) ([]*Change
 	return s.changes(ctx, `WHERE state = 'done' AND id < ? ORDER BY id DESC LIMIT ?`, before, limit)
 }
 
+// Search is History for an artist or an album.
+func (s *Store) Search(ctx context.Context, words string, before int64, limit int) ([]*Change, error) {
+	if words == "" {
+		return s.History(ctx, before, limit)
+	}
+	if before <= 0 {
+		before = 1 << 62
+	}
+	like := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(words)
+	return s.changes(ctx, `WHERE state = 'done' AND id < ? AND (title LIKE '%' || ? || '%' ESCAPE '\' OR dir LIKE '%' || ? || '%' ESCAPE '\') ORDER BY id DESC LIMIT ?`, before, like, like, limit)
+}
+
+// LastTrack returns the song that a path held most recently, from the
+// history, or nil.
+func (s *Store) LastTrack(ctx context.Context, path string) (*Track, error) {
+	cs, err := s.changes(ctx, `WHERE state = 'done' AND dir <> '' AND id IN (SELECT c.id FROM changes c, json_each(CAST(c.body AS TEXT), '$.removed') r WHERE r.value ->> '$.path' = ? UNION SELECT c.id FROM changes c, json_each(CAST(c.body AS TEXT), '$.added') a WHERE a.value ->> '$.path' = ?) ORDER BY id DESC`, path, path)
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range cs {
+		for _, ts := range [][]Track{c.Removed, c.Added} {
+			for i := range ts {
+				if ts[i].Path == path {
+					return &ts[i], nil
+				}
+			}
+		}
+	}
+	return nil, nil
+}
+
 // Change returns one change, or nil.
 func (s *Store) Change(ctx context.Context, id int64) (*Change, error) {
 	cs, err := s.changes(ctx, `WHERE id = ?`, id)
@@ -233,6 +283,14 @@ func (s *Store) TracksOf(ctx context.Context, recording string) ([]*Track, error
 		return nil, nil
 	}
 	return s.tracks(ctx, `WHERE recording = ?`, recording)
+}
+
+// TracksWith returns every song with exactly these samples.
+func (s *Store) TracksWith(ctx context.Context, sampleMD5 string) ([]*Track, error) {
+	if sampleMD5 == "" {
+		return nil, nil
+	}
+	return s.tracks(ctx, `WHERE sample = ?`, sampleMD5)
 }
 
 // Track returns the song at a path, or nil.

@@ -27,15 +27,16 @@ func NewCommand(opts ...Option) *cobra.Command {
 
 	cmd := &cobra.Command{
 		Use:   "sleeve",
-		Short: "sleeve does one thing, and does it well",
-		Long: `sleeve is a placeholder description. Say here what the tool is for,
-in a sentence or two, and leave the details to the subcommands.`,
+		Short: "Sorts music into your library",
+		Long: `sleeve takes album folders, single files and piles of recovered music,
+finds out what they are, and files them where Jellyfin reads them.
+It never guesses: whatever isn't certain waits for you in the inbox.`,
 		// The error handler prints errors, and a usage dump after every error
 		// buries the message.
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
-	cmd.AddCommand(newVersionCommand(*o))
+	cmd.AddCommand(newVersionCommand(*o), newImportCommand(), newScanCommand(), newServeCommand(o.version))
 	return cmd
 }
 

@@ -29,7 +29,8 @@ CREATE TABLE IF NOT EXISTS questions (
 	state TEXT NOT NULL, answer TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL, answered INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX IF NOT EXISTS questions_state ON questions(state);
 CREATE TABLE IF NOT EXISTS tracks (
-	path TEXT PRIMARY KEY, dir TEXT NOT NULL, artist TEXT NOT NULL, release_group TEXT NOT NULL, recording TEXT NOT NULL, body BLOB NOT NULL) WITHOUT ROWID;
+	path TEXT PRIMARY KEY, dir TEXT NOT NULL, artist TEXT NOT NULL, release_group TEXT NOT NULL, recording TEXT NOT NULL, sample TEXT NOT NULL, body BLOB NOT NULL) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS tracks_sample ON tracks(sample);
 CREATE INDEX IF NOT EXISTS tracks_dir ON tracks(dir);
 CREATE INDEX IF NOT EXISTS tracks_group ON tracks(release_group) WHERE release_group <> '';
 CREATE INDEX IF NOT EXISTS tracks_recording ON tracks(recording) WHERE recording <> '';
@@ -42,6 +43,7 @@ CREATE TABLE IF NOT EXISTS attic (
 	path TEXT PRIMARY KEY, was TEXT NOT NULL, why TEXT NOT NULL, title TEXT NOT NULL, drop_id INTEGER NOT NULL, size INTEGER NOT NULL, created INTEGER NOT NULL) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS rules (
 	id INTEGER PRIMARY KEY, pattern TEXT NOT NULL UNIQUE, artist TEXT NOT NULL, uses INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS hidden_gaps (release TEXT PRIMARY KEY) WITHOUT ROWID;
 `
 
 // checkVersion goes up when the check step learns something new, so old

@@ -1,0 +1,429 @@
+package engine
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io/fs"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/spechtlabs/sleeve/internal/acoustid"
+	"github.com/spechtlabs/sleeve/internal/cover"
+	"github.com/spechtlabs/sleeve/internal/musicbrainz"
+	"github.com/spechtlabs/sleeve/internal/store"
+	"github.com/spechtlabs/sleeve/internal/tags"
+)
+
+// The invented album that the fake MusicBrainz knows.
+const (
+	releaseID = "11111111-1111-4111-8111-111111111111"
+	groupID   = "22222222-2222-4222-8222-222222222222"
+	artistID  = "33333333-3333-4333-8333-333333333333"
+	songs4    = 4
+)
+
+var titles = []string{"Tidewrack", "Slow Harbour", "Paper Lantern", "Last Ferry"}
+
+func recordingID(n int) string { return fmt.Sprintf("44444444-4444-4444-8444-%012d", n) }
+
+func seconds(n int) int { return 12 + n } // every song has its own length
+
+func album() musicbrainz.Release {
+	credit := []musicbrainz.Credit{{Name: "Odile Marrow", Artist: musicbrainz.Artist{ID: artistID, Name: "Odile Marrow"}}}
+	m := musicbrainz.Medium{Format: "CD", Position: 1, TrackCount: songs4}
+	for i, t := range titles {
+		m.Tracks = append(m.Tracks, musicbrainz.Track{
+			ID: fmt.Sprintf("55555555-5555-4555-8555-%012d", i+1), Title: t, Position: i + 1, Length: seconds(i+1) * 1000, ArtistCredit: credit,
+			Recording: musicbrainz.Recording{ID: recordingID(i + 1), Title: t, Length: seconds(i+1) * 1000, ArtistCredit: credit},
+		})
+	}
+	return musicbrainz.Release{
+		ID: releaseID, Title: "Glasshouse Weather", Status: "Official", Date: "2019-03-01", Country: "GB", ArtistCredit: credit, Media: []musicbrainz.Medium{m}, Score: 100,
+		ReleaseGroup: musicbrainz.ReleaseGroup{ID: groupID, Title: "Glasshouse Weather", PrimaryType: "Album", FirstReleaseDate: "2019-03-01"},
+	}
+}
+
+func fakeMusicBrainz(t *testing.T) string {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		a := album()
+		var out any
+		switch {
+		case r.URL.Path == "/release/"+releaseID:
+			out = a
+		case r.URL.Path == "/release" || strings.HasPrefix(r.URL.Path, "/discid/"):
+			found := []musicbrainz.Release{}
+			if q := r.URL.Query(); !q.Has("query") || strings.Contains(strings.ToLower(q.Get("query")), "glasshouse") {
+				found = append(found, a)
+			}
+			if strings.HasPrefix(r.URL.Path, "/discid/") {
+				found = nil
+			}
+			out = map[string]any{"releases": found, "release-count": len(found)}
+		case strings.HasPrefix(r.URL.Path, "/recording/"):
+			for i := range a.Media[0].Tracks {
+				if rec := a.Media[0].Tracks[i].Recording; strings.HasSuffix(r.URL.Path, rec.ID) {
+					rec.Releases = []musicbrainz.Release{a}
+					out = rec
+				}
+			}
+		}
+		if out == nil {
+			http.NotFound(w, r)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(out)
+	}))
+	t.Cleanup(srv.Close)
+	return srv.URL + "/"
+}
+
+type bench struct {
+	*testing.T
+	e    *Engine
+	src  string
+	root string
+}
+
+func newBench(t *testing.T) *bench {
+	t.Helper()
+	t.Parallel()
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		t.Skip("ffmpeg isn't installed")
+	}
+	b := &bench{T: t, root: t.TempDir(), src: t.TempDir()}
+	b.start(fakeMusicBrainz(t))
+	return b
+}
+
+func (b *bench) start(mb string) {
+	b.Helper()
+	db, err := store.Open(b.Context(), filepath.Join(b.root, "sleeve.db"))
+	if err != nil {
+		b.Fatal(err)
+	}
+	b.Cleanup(func() { _ = db.Close() })
+	b.e, err = New(Config{Library: filepath.Join(b.root, "Music"), Work: filepath.Join(b.root, ".sleeve"), Workers: 4}, db,
+		musicbrainz.New(db, "sleeve-test", musicbrainz.WithBase(mb), musicbrainz.WithInterval(0)), acoustid.New(db, ""), cover.New(db, "sleeve-test", true),
+		slog.New(slog.DiscardHandler))
+	if err != nil {
+		b.Fatal(err)
+	}
+}
+
+// song renders a melody, so every song has its own fingerprint.
+func (b *bench) song(name string, n, length int, title, artist, album string, extra ...string) string {
+	b.Helper()
+	p := filepath.Join(b.src, name)
+	if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
+		b.Fatal(err)
+	}
+	melody := fmt.Sprintf("aevalsrc='0.4*sin(2*PI*t*(220+%d*37+110*mod(floor(t*%d)*%d\\,7)))+0.2*sin(2*PI*t*(330+55*mod(floor(t*3)*%d\\,5)))':s=44100:d=%d", n, n%3+2, n+2, n+1, length)
+	args := []string{"-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i", melody, "-ac", "2", "-metadata", "title=" + title, "-metadata", "artist=" + artist, "-metadata", "album=" + album}
+	if n > 0 && album != "" {
+		args = append(args, "-metadata", fmt.Sprint("track=", n))
+	}
+	if strings.HasSuffix(name, ".flac") {
+		args = append(args, "-sample_fmt", "s16")
+	}
+	if out, err := exec.Command("ffmpeg", append(append(args, extra...), p)...).CombinedOutput(); err != nil {
+		b.Fatalf("ffmpeg: %v\n%s", err, out)
+	}
+	return p
+}
+
+func (b *bench) rip(folder, extension string, which ...int) string {
+	b.Helper()
+	for _, n := range which {
+		var extra []string
+		if extension == ".mp3" {
+			extra = []string{"-b:a", "128k"}
+		}
+		b.song(fmt.Sprintf("%s/%02d %s%s", folder, n, titles[n-1], extension), n, seconds(n), titles[n-1], "Odile Marrow", "Glasshouse Weather", extra...)
+	}
+	return filepath.Join(b.src, folder)
+}
+
+func (b *bench) drop(p string) *store.Drop {
+	b.Helper()
+	d, err := b.e.Import(b.Context(), p)
+	if err != nil {
+		b.Fatal(err)
+	}
+	if err := b.e.Process(b.Context(), d); err != nil {
+		b.Fatal(err)
+	}
+	if d.State != store.DropDone {
+		b.Fatalf("the drop is %s: %s", d.State, d.Message)
+	}
+	return d
+}
+
+// tree lists the files below a folder.
+func tree(root string) []string {
+	out := []string{}
+	_ = filepath.WalkDir(root, func(p string, de fs.DirEntry, err error) error {
+		if err == nil && de.Type().IsRegular() {
+			rel, _ := filepath.Rel(root, p)
+			out = append(out, filepath.ToSlash(rel))
+		}
+		return nil
+	})
+	return out
+}
+
+func (b *bench) library() []string { return tree(filepath.Join(b.root, "Music")) }
+func (b *bench) attic() []string   { return tree(filepath.Join(b.root, ".sleeve", "attic")) }
+
+func (b *bench) want(what string, got []string, want ...string) {
+	b.Helper()
+	if !slices.Equal(got, want) {
+		b.Errorf("%s:\n got %q\nwant %q", what, got, want)
+	}
+}
+
+func (b *bench) count(d *store.Drop) map[string]int {
+	b.Helper()
+	n, err := b.e.DB.CountFiles(b.Context(), d.ID)
+	if err != nil {
+		b.Fatal(err)
+	}
+	return n
+}
+
+func (b *bench) questions() []*store.Question {
+	b.Helper()
+	qs, err := b.e.DB.OpenQuestions(b.Context())
+	if err != nil {
+		b.Fatal(err)
+	}
+	return qs
+}
+
+const folder = "Odile Marrow/Glasshouse Weather (2019)/"
+
+func paths(extension string, which ...int) []string {
+	var out []string
+	for _, n := range which {
+		out = append(out, fmt.Sprintf("%s%02d - %s%s", folder, n, titles[n-1], extension))
+	}
+	return out
+}
+
+func TestAlbumThenTheSameAgain(t *testing.T) {
+	b := newBench(t)
+	rip := b.rip("rip", ".flac", 1, 2, 3, 4)
+	if err := os.WriteFile(filepath.Join(rip, "info.nfo"), []byte("hello"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	before := tree(b.src)
+	d := b.drop(rip)
+	b.want("library", b.library(), paths(".flac", 1, 2, 3, 4)...)
+	b.want("source", tree(b.src), before...)
+	if d.Others[".nfo"] != 1 {
+		t.Errorf("other files: %v", d.Others)
+	}
+	set, err := tags.ReadSet(b.e.LibraryPath(paths(".flac", 2)[0]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if set.Title != "Slow Harbour" || set.Release != releaseID || set.Track != 2 || set.TrackTotal != songs4 || set.AlbumArtist != "Odile Marrow" || set.Year != "2019" {
+		t.Errorf("wrong tags: %+v", set)
+	}
+
+	again := b.drop(rip)
+	if n := b.count(again); n[store.FileKnown] != songs4 {
+		t.Errorf("the second drop: %v", n)
+	}
+	b.want("library after the second drop", b.library(), paths(".flac", 1, 2, 3, 4)...)
+	if left := tree(b.e.incoming()); len(left) > 0 {
+		t.Errorf("incoming isn't empty: %v", left)
+	}
+}
+
+func TestBetterCopyWinsAndUndoBringsTheOldOneBack(t *testing.T) {
+	b := newBench(t)
+	b.drop(b.rip("mp3", ".mp3", 1, 2, 3, 4))
+	b.want("library", b.library(), paths(".mp3", 1, 2, 3, 4)...)
+	b.drop(b.rip("flac", ".flac", 1, 2, 3, 4))
+	b.want("library", b.library(), paths(".flac", 1, 2, 3, 4)...)
+	if n := len(b.attic()); n != songs4 {
+		t.Errorf("%d files in the attic", n)
+	}
+	h, err := b.e.DB.History(t.Context(), 0, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if h[0].Kind != KindReplaced {
+		t.Fatalf("the last change is %q", h[0].Kind)
+	}
+	if err := b.e.Undo(t.Context(), h[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	b.want("library after undo", b.library(), paths(".mp3", 1, 2, 3, 4)...)
+	if err := b.e.Undo(t.Context(), h[0].ID); err == nil {
+		t.Error("the same change was undone twice")
+	}
+
+	// A worse copy never replaces a better one.
+	b.drop(b.rip("flac", ".flac", 1, 2, 3, 4))
+	b.want("library", b.library(), paths(".flac", 1, 2, 3, 4)...)
+	d := b.drop(filepath.Join(b.src, "mp3"))
+	b.want("library", b.library(), paths(".flac", 1, 2, 3, 4)...)
+	if n := b.count(d); n[store.FileAttic] != songs4 {
+		t.Errorf("the worse copy: %v", n)
+	}
+}
+
+func TestMissingSongFillsTheGap(t *testing.T) {
+	b := newBench(t)
+	b.drop(b.rip("three", ".flac", 1, 2, 4))
+	b.want("library", b.library(), paths(".flac", 1, 2, 4)...)
+	gaps, err := b.e.Gaps(t.Context())
+	if err != nil || len(gaps) != 1 || !slices.Equal(gaps[0].Missing, []string{"Paper Lantern"}) {
+		t.Fatalf("gaps: %+v, %v", gaps, err)
+	}
+	b.drop(b.rip("all", ".flac", 1, 2, 3, 4))
+	b.want("library", b.library(), paths(".flac", 1, 2, 3, 4)...)
+	if gaps, err = b.e.Gaps(t.Context()); err != nil || len(gaps) != 0 {
+		t.Errorf("gaps after filling: %+v, %v", gaps, err)
+	}
+}
+
+func TestUnknownCoverAsksOnceAndARuleAnswersTheRest(t *testing.T) {
+	b := newBench(t)
+	p := b.song("covers/Some Band - Night Bus (WREN Vocal Cover).mp3", 9, 15, "", "", "")
+	b.song("covers/Other Band - Rain Check (WREN Vocal Cover).mp3", 8, 16, "", "", "")
+	b.drop(filepath.Dir(p))
+	qs := b.questions()
+	if len(qs) != 2 {
+		t.Fatalf("%d questions", len(qs))
+	}
+	var body question
+	if err := json.Unmarshal(qs[0].Body, &body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Suggestion.Artist != "WREN" || body.Suggestion.Title != "Rain Check" && body.Suggestion.Title != "Night Bus" || body.Suggestion.Pattern != "(WREN Vocal Cover)" {
+		t.Fatalf("suggestion: %+v", body.Suggestion)
+	}
+	err := b.e.Answer(t.Context(), qs[0].ID, &Answer{Action: "tags", Artist: "Wren Okafor", Title: body.Suggestion.Title, Pattern: body.Suggestion.Pattern})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.want("library", b.library(), "Wren Okafor/Singles/Night Bus.mp3", "Wren Okafor/Singles/Rain Check.mp3")
+	if n := len(b.questions()); n != 0 {
+		t.Errorf("%d questions left", n)
+	}
+	b.song("next/Third Band - Low Tide (WREN Vocal Cover).mp3", 6, 17, "", "", "")
+	b.drop(filepath.Join(b.src, "next"))
+	if len(b.questions()) != 0 || len(b.library()) != 3 {
+		t.Errorf("the rule didn't answer: %v", b.library())
+	}
+}
+
+func TestDiscardAndRestore(t *testing.T) {
+	b := newBench(t)
+	b.drop(b.song("What Is This.mp3", 7, 14, "", "", ""))
+	qs := b.questions()
+	if len(qs) != 1 {
+		t.Fatalf("%d questions", len(qs))
+	}
+	if err := b.e.Answer(t.Context(), qs[0].ID, &Answer{Action: "discard"}); err != nil {
+		t.Fatal(err)
+	}
+	b.want("library", b.library())
+	as, err := b.e.DB.Attic(t.Context())
+	if err != nil || len(as) != 1 {
+		t.Fatalf("attic: %+v, %v", as, err)
+	}
+	where, err := b.e.Restore(t.Context(), []string{as[0].Path})
+	if err != nil || where[0].Where != "inbox" || len(b.questions()) != 1 || len(b.attic()) != 0 {
+		t.Fatalf("restore: %+v, %v", where, err)
+	}
+	if err := b.e.Answer(t.Context(), b.questions()[0].ID, &Answer{Action: "tags", Artist: "Nobody", Title: "Known Now"}); err != nil {
+		t.Fatal(err)
+	}
+	b.want("library", b.library(), "Nobody/Singles/Known Now.mp3")
+}
+
+// TestCrash stops a replacement after every single rename, starts again, and
+// expects the same end each time.
+func TestCrash(t *testing.T) {
+	t.Parallel()
+	for stop := range 2 * songs4 {
+		t.Run(fmt.Sprint("after ", stop), func(t *testing.T) {
+			b := newBench(t)
+			b.drop(b.rip("mp3", ".mp3", 1, 2, 3, 4))
+			d, err := b.e.Import(t.Context(), b.rip("flac", ".flac", 1, 2, 3, 4))
+			if err != nil {
+				t.Fatal(err)
+			}
+			crash := func(n int) {
+				if n == stop {
+					panic("power cut")
+				}
+			}
+			b.e.beforeMove = crash
+			func() {
+				defer func() {
+					if recover() == nil {
+						t.Error("the crash didn't happen")
+					}
+				}()
+				_ = b.e.Process(context.Background(), d)
+			}()
+			_ = b.e.DB.Close()
+
+			b.start(fakeMusicBrainz(t))
+			if err := b.e.Recover(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			if err := b.e.Pending(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			b.want("library", b.library(), paths(".flac", 1, 2, 3, 4)...)
+			if n := len(b.attic()); n != songs4 {
+				t.Errorf("%d files in the attic: %v", n, b.attic())
+			}
+			if left := append(tree(b.e.incoming()), tree(b.e.work())...); len(left) > 0 {
+				t.Errorf("left over: %v", left)
+			}
+			if n := b.count(d); n[store.FileShelved] != songs4 {
+				t.Errorf("count: %v", n)
+			}
+		})
+	}
+}
+
+func TestUploadStaysInsideItsFolder(t *testing.T) {
+	b := newBench(t)
+	d, _, err := b.e.Announce(t.Context(), "evil", []Announced{{Path: "a.mp3", Size: 1}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{"../../x.mp3", "/../x.mp3", "a/../../../x", "..\\..\\x", "", "a\x00b"} {
+		if err := b.e.Receive(t.Context(), d.ID, p, 1, strings.NewReader("x")); err == nil {
+			t.Errorf("%q was accepted", p)
+		}
+	}
+	if err := b.e.Receive(t.Context(), d.ID, "ok/a.mp3", 5, strings.NewReader("abc")); err == nil {
+		t.Error("a short file was accepted")
+	}
+	if left := tree(b.e.incoming()); len(left) > 0 {
+		t.Errorf("left over: %v", left)
+	}
+	if err := b.e.Receive(t.Context(), d.ID, "a.mp3", 1, strings.NewReader("x")); err != nil {
+		t.Fatal(err)
+	}
+	if _, have, err := b.e.Announce(t.Context(), "evil", []Announced{{Path: "a.mp3", Size: 1}, {Path: "b.mp3", Size: 1}}); err != nil || !slices.Equal(have, []string{"a.mp3"}) {
+		t.Errorf("resume: %v, %v", have, err)
+	}
+}

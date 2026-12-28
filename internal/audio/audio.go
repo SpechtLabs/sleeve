@@ -99,7 +99,7 @@ func Check(ctx context.Context, path string) (*music.File, error) {
 		return nil, fmt.Errorf("check file: %w", err)
 	}
 	f.Size = st.Size()
-	if f.SHA256, err = hashFile(path); err != nil {
+	if f.SHA256, err = Hash(path); err != nil {
 		return nil, err
 	}
 	d, err := decode(ctx, path, f)
@@ -305,7 +305,8 @@ func synchsafe(b []byte) int {
 	return int(b[0])<<21 | int(b[1])<<14 | int(b[2])<<7 | int(b[3])
 }
 
-func hashFile(path string) (string, error) {
+// Hash returns the SHA-256 checksum of a file.
+func Hash(path string) (string, error) {
 	fd, err := os.Open(path) //nolint:gosec // the path comes from our own staging area
 	if err != nil {
 		return "", fmt.Errorf("hash file: %w", err)

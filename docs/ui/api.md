@@ -1,0 +1,78 @@
+# API for the web page
+
+Everything is JSON under `/api`, same origin, no login code: Tailscale Serve puts the user into a header. Times are Unix seconds, lengths are seconds, sizes are bytes. An error answers with a status of 400 or more and `{"error": "a sentence for the person"}`. Actions answer `204`. Types: `internal/server/*.go`, `internal/engine/{ask,inbox,events}.go`, `internal/store/{drops,library}.go`, `internal/tags/tags.go`, `internal/music/file.go`; the JSON tags are the truth.
+
+| Request | Meaning |
+|---|---|
+| `GET /api/state` | `{drops: [Drop], last?: Change, version, watched, inbox, songs, atticFiles, atticBytes, gaps}`; the newest 60 drops, newest first |
+| `GET /api/events` | Server-sent events, each `data: Event`. Read `/state` (and the open page) again after `drop`, `inbox`, `library`, `gaps`; `step` carries progress and needs no request |
+| `POST /api/drops` `{name, files: [{path, size}]}` | Announces an upload: `{id, have: [path]}`. Skip the paths in `have`; that's how a broken upload resumes |
+| `PUT /api/drops/{id}/file?path=…` | One file as the raw body. Two or three at a time |
+| `POST /api/drops/{id}/complete` | All files are there, start working |
+| `POST /api/drops/{id}/retry` | Try a failed drop again |
+| `POST /api/drops/{id}/attic` | Give up a failed drop or a broken upload |
+| `GET /api/inbox` | `[Question]`, open ones, oldest first |
+| `POST /api/inbox/{id}/compare` `{link}` | `{release?: Candidate, recording?: {id, title, artist, goes, off}}`, changes nothing |
+| `POST /api/inbox/{id}/answer` | An `Answer`, see below. One question at a time, one after the other |
+| `GET /api/rules`, `DELETE /api/rules/{id}` | `[{id, pattern, artist, uses, created}]` |
+| `GET /api/rules/preview?pattern=…` | `[file name]` in the inbox that the rule would take now (includes the open one) |
+| `GET /api/history?before=id&q=words` | `[Change]`, newest first, up to 100. `before` is the last id you have |
+| `POST /api/history/{id}/undo` | Takes a change back |
+| `GET /api/attic` | `[{path, was, why, title, drop, size, created}]` |
+| `POST /api/attic/restore` `{paths}` | `[{path, where: "library" \| "inbox"}]` |
+| `POST /api/attic/delete` `{paths}` | `{freed}`. For good; ask first |
+| `GET /api/gaps` | `{ready, albums: [{dir, artist, album, release, year, marks: [bool], missing: [title], silent: ["DVD"], hidden}]}`. An album with only `silent` belongs to "Discs sleeve can't fill" |
+| `POST /api/gaps/hide` `{release, hidden}` | |
+| `GET /api/cover?dir=…` or `?file=id`, `?track=path`, `?attic=path` | The picture, or 404 |
+| `GET /api/audio?file=id` or `?track=path`, `?attic=path` | The song, with ranges, for `<audio>` |
+
+## Drop
+
+`{id, name, origin: "browser" | "watched folder" | "command line" | "attic", state, message?, bytes, others: {".jpg": 3}, created, finished, count: {state: n}, files, step?: Event}`
+
+- `state`: `receiving` (upload runs or broke off), `waiting` (its turn comes later), `working`, `done`, `failed` (`message` says why), `canceled`.
+- `count` by file state: `shelved`, `asked` (waits in the inbox), `attic`, `known` (the library has exactly this audio already; term: "already on your shelf"), `undone`, `new` (still working, or stopped if the drop failed). The sum is `files`. While `receiving`, `files` is 0: use what the page itself announced.
+
+## Event
+
+`{kind: "drop" | "step" | "inbox" | "library" | "gaps", drop?, state?, step?, message?, done, total}`. `step` is one of `receive`, `check`, `identify`, `shelve`. Tagging and verifying happen inside `shelve`, album by album, so there are four steps and not six.
+
+## Question
+
+`{id, drop, why, title, state, created, body}` with
+
+- `body.files`: `[{id, path, codec, error?, flags?, tags: {title, artist, album, albumArtist, track, disc, date, …}, guess: Suggestion, duration, bitrate, bits?, rate}]`
+- `body.candidates`: 0 to 3 of `{release, title, artist, date, country, format, disambiguation?, ok, tracks, layout, rows: [{disc?, track?, title?, file?, seconds, off, ok, acoustic, names}]}`. A row without `file` is a track you don't have; a row without `track` is a file that found no place. `ok` counts the rows that fit.
+- `body.suggestion`: `{artist, title, album?, year?, pattern?}`; `pattern` is there when the words could become a rule
+- `body.existing`: `{dir, tracks: [{title, codec, disc, track, bitrate, bits?, rate, duration}]}`, the album on the shelf that this is about
+- `body.hits`: `[{…, score, title, artists}]` from the fingerprint, see `internal/acoustid`
+
+`why` decides the kind of case:
+
+| `why` | Heading | Actions that make sense |
+|---|---|---|
+| `uncertain`, `no-candidate` (several files) | Which edition is this? / What is this album? | `release`, `tags` with album, `discard` |
+| `unknown`, `no-reliable`, `no-candidate` (one file) | Who made this recording? | `tags` (with `pattern` for a rule), `recording`, `discard` |
+| `odd-track`, `second-file` | Does this song belong to the album? | `bonus` if `existing`, `tags`, `discard` |
+| `damaged` | This file is damaged. Keep it anyway? | `release` with the candidate, `tags`, `discard` |
+| `replace` | Replace your copy with this one? | `replace`, `keep-both`, `discard` (keep mine) |
+| `failed` | sleeve couldn't tag this file (`files[0].error`) | `tags`, `discard` |
+| `restored` | Back from the attic. Where does it go? | `tags`, `recording`, `release`, `discard` |
+
+One-file questions of the same drop with a `suggestion` make up the "Accept these 28 together?" case. The page groups them and sends one `tags` answer per question.
+
+## Answer
+
+`{action, release?, recording?, artist?, title?, album?, year?, pattern?, files?: [id]}`
+
+- `release` files the songs under `release` (an id). Files that don't fit stay in the question.
+- `recording` files one song under a recording id.
+- `tags` files one song as a single with `artist` and `title`, or, with `album`, all files as an album. `pattern` also saves a rule and lets it answer what else waits.
+- `bonus`, `replace`, `keep-both`, `discard` need nothing else.
+- `files` limits any of them to some of the files; the rest keeps waiting.
+
+A 409 means the answer doesn't work; show its sentence.
+
+## Change
+
+`{id, kind: "added" | "replaced" | "filled" | "aside" | "restored" | "undo", title, dir, evidence: [sentence], added: [Track], removed: [Track], attic: [entry], emptied: [entry], drop, undoes?, created, undone}`; `undone` is the time, 0 if it still stands. `Track` is `{path, dir, album, tags: {title, artist, albumArtist, album, track, disc, date, genre, …}, file: {codec, bits, rate, bitrate, duration, …}}`. An `undo` can't be undone; everything else with `undone: 0` offers it, and a 409 or 500 says why not.

@@ -276,7 +276,9 @@ func (m *Matcher) single(f *music.File) *Decision {
 			fmt.Sprintf("AcoustID is %.0f%% sure", best.Score*100), "Artist, title and length agree",
 		}}
 	}
-	slices.SortStableFunc(near, func(a, b acoustid.Hit) int { return cmp.Compare(abs(f.Duration-a.Duration), abs(f.Duration-b.Duration)) })
+	slices.SortStableFunc(near, func(a, b acoustid.Hit) int {
+		return cmp.Compare(abs(f.Duration-a.Duration), abs(f.Duration-b.Duration))
+	})
 	d := &Decision{File: f, Kind: Ask, Why: WhyUnknown, Hits: near[:min(3, len(near))]}
 	if len(near) > 0 {
 		d.Why = WhyNoReliable

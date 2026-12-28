@@ -191,6 +191,50 @@ func (s *Store) FilesFor(ctx context.Context, question int64) ([]*File, error) {
 	return s.files(ctx, `WHERE question_id = ? AND state = 'asked'`, question)
 }
 
+// File returns one file, or nil.
+func (s *Store) File(ctx context.Context, id int64) (*File, error) {
+	fs, err := s.files(ctx, `WHERE id = ?`, id)
+	if err != nil || len(fs) == 0 {
+		return nil, err
+	}
+	return fs[0], nil
+}
+
+// Totals are the numbers next to the page names.
+func (s *Store) Totals(ctx context.Context) (inbox, songs, atticFiles int, atticBytes int64, err error) {
+	err = s.db.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM questions WHERE state = 'open'), (SELECT count(*) FROM tracks),
+		(SELECT count(*) FROM attic), (SELECT coalesce(sum(size), 0) FROM attic)`).Scan(&inbox, &songs, &atticFiles, &atticBytes)
+	return inbox, songs, atticFiles, atticBytes, err
+}
+
+// HideGap keeps an incomplete album off the list, or puts it back on.
+func (s *Store) HideGap(ctx context.Context, release string, hide bool) error {
+	stmt := `DELETE FROM hidden_gaps WHERE release = ?`
+	if hide {
+		stmt = `INSERT OR IGNORE INTO hidden_gaps (release) VALUES (?)`
+	}
+	_, err := s.db.ExecContext(ctx, stmt, release)
+	return err
+}
+
+// HiddenGaps returns the releases that nobody wants to complete.
+func (s *Store) HiddenGaps(ctx context.Context) (map[string]bool, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT release FROM hidden_gaps`)
+	if err != nil {
+		return nil, fmt.Errorf("read gaps: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[string]bool{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("read gaps: %w", err)
+		}
+		out[id] = true
+	}
+	return out, rows.Err()
+}
+
 // CountFiles counts the files of a drop by state.
 func (s *Store) CountFiles(ctx context.Context, drop int64) (map[string]int, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT state, count(*) FROM files WHERE drop_id = ? GROUP BY state`, drop)
