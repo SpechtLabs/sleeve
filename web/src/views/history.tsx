@@ -7,7 +7,7 @@ import { CountLine, Cover, Empty, Note, Skeleton, Spine, tick } from "@/componen
 import { request, send, withParams } from "@/lib/client";
 import { countOf } from "@/lib/count";
 import { size, timeOfDay, when } from "@/lib/format";
-import { byDay, meta, splitTitle, summary, undoEffect } from "@/lib/history";
+import { byDay, meta, sharingLine, splitTitle, summary, undoEffect } from "@/lib/history";
 import { useLive, useLoad } from "@/lib/live";
 import type { Change } from "@/lib/types";
 
@@ -17,6 +17,7 @@ function Evidence({ change, onChanged }: { change: Change; onChanged: () => void
   const [busy, setBusy] = useState(false);
   const { who, what } = splitTitle(change.title);
   const added = change.added ?? [];
+  const sharing = sharingLine(change);
   const bytes = added.reduce((sum, track) => sum + (track.file.size ?? 0), 0);
 
   const undo = () => {
@@ -72,6 +73,14 @@ function Evidence({ change, onChanged }: { change: Change; onChanged: () => void
                   attic
                 </Link>
                 .
+              </span>
+            </li>
+          )}
+          {sharing && (
+            <li>
+              {tick}
+              <span>
+                <b>{sharing.title}</b> {sharing.text}
               </span>
             </li>
           )}

@@ -45,6 +45,8 @@ If you know better than the suggestions, find the release or the recording on [m
 
 MusicBrainz doesn't have your album? You can add it there, which helps the next person too, and paste the link afterwards. Or press <kbd>T</kbd> to keep the tags the files have.
 
+With [sharing](share-matches.md) switched on, the match you make here also helps the next person who has this recording.
+
 ## Many at once
 
 Songs from the same drop that have a suggestion for artist and title form one group, **Accept these 5 together?** Untick the ones that look wrong and accept the rest. Those you left out stay as questions of their own.

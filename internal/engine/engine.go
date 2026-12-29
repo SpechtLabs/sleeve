@@ -30,6 +30,8 @@ type Config struct {
 	Work string
 	// Workers is the number of files checked at the same time.
 	Workers int
+	// Share sends matches that a person made to AcoustID.
+	Share bool
 }
 
 // Notifier hears about new music, such as a media server that should scan.
@@ -50,6 +52,7 @@ type Engine struct {
 	beforeMove func(n int)
 	wake       chan struct{}
 	paused     map[int64]pause // by drop; only the queue uses it
+	nextShare  time.Time       // only the queue uses it
 	cfg        Config
 	mu         sync.Mutex // guards the library
 }
@@ -124,6 +127,9 @@ func (e *Engine) Run(ctx context.Context) error {
 	for {
 		if err := e.Pending(ctx); err != nil && ctx.Err() == nil {
 			e.Log.ErrorContext(ctx, "drops failed", slog.Any("error", err))
+		}
+		if err := e.sendShares(ctx); err != nil && ctx.Err() == nil {
+			e.Log.ErrorContext(ctx, "sharing matches failed", slog.Any("error", err))
 		}
 		t := time.NewTimer(idlePoll)
 		select {

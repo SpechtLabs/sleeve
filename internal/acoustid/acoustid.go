@@ -20,7 +20,7 @@ import (
 )
 
 const (
-	defaultURL = "https://api.acoustid.org/v2/lookup"
+	defaultURL = "https://api.acoustid.org/v2/"
 	interval   = 360 * time.Millisecond // the service allows three per second
 	attempts   = 6                      // then the drop pauses and says so
 	maxAnswer  = 8 << 20
@@ -62,14 +62,24 @@ type Client struct {
 	offline bool
 }
 
+// Option changes a Client.
+type Option func(*Client)
+
+// WithBase points the client at another server.
+func WithBase(base string) Option { return func(c *Client) { c.url = base } }
+
 // New returns a client. key belongs to the application and user to the person
 // who runs it; from 2027 on, AcoustID wants both. Without an application key
 // the client answers from the cache only.
-func New(cache Cache, key, user string) *Client {
-	return &Client{
+func New(cache Cache, key, user string, opts ...Option) *Client {
+	c := &Client{
 		cache: cache, http: &http.Client{Timeout: 20 * time.Second}, key: key, user: user, url: defaultURL, offline: key == "",
 		line: polite.New("AcoustID", interval, attempts),
 	}
+	for _, o := range opts {
+		o(c)
+	}
+	return c
 }
 
 // CacheKey names the stored answer for a file.
@@ -137,7 +147,7 @@ func (c *Client) fetch(ctx context.Context, f *music.File) ([]Hit, error) {
 	}.Encode()
 	var a *answer
 	err := c.line.Do(ctx, func() (err error) {
-		a, err = c.once(ctx, form)
+		a, err = c.once(ctx, "lookup", form)
 		return err
 	})
 	if errors.Is(err, ErrKey) {
@@ -147,6 +157,42 @@ func (c *Client) fetch(ctx context.Context, f *music.File) ([]Hit, error) {
 		return nil, err
 	}
 	return a.hits(), nil
+}
+
+// Match is a recording that a person recognized.
+type Match struct {
+	Fingerprint string
+	Codec       string
+	Recording   string
+	Duration    float64
+	Bitrate     int // kbit/s
+}
+
+// Submit adds matches to AcoustID's public database, in the name of whoever
+// the user key belongs to. There's no way to take them back.
+func (c *Client) Submit(ctx context.Context, ms []Match) error {
+	if c.offline || c.user == "" || time.Since(time.Unix(c.refused.Load(), 0)) < keyBreak {
+		return ErrKey
+	}
+	form := url.Values{"format": {"json"}}
+	for i, m := range ms {
+		n := "." + strconv.Itoa(i)
+		form.Set("fingerprint"+n, m.Fingerprint)
+		form.Set("duration"+n, strconv.Itoa(int(m.Duration)))
+		form.Set("mbid"+n, m.Recording)
+		form.Set("fileformat"+n, strings.ToUpper(m.Codec))
+		if m.Bitrate > 0 {
+			form.Set("bitrate"+n, strconv.Itoa(m.Bitrate))
+		}
+	}
+	err := c.line.Do(ctx, func() error {
+		_, err := c.once(ctx, "submit", form.Encode())
+		return err
+	})
+	if errors.Is(err, ErrKey) {
+		c.refused.Store(time.Now().Unix())
+	}
+	return err
 }
 
 // Answers counts the requests that were answered.
@@ -166,8 +212,8 @@ func (a *answer) hits() []Hit {
 	return hits
 }
 
-func (c *Client) once(ctx context.Context, form string) (*answer, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.url, strings.NewReader(form))
+func (c *Client) once(ctx context.Context, method, form string) (*answer, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.url+method, strings.NewReader(form))
 	if err != nil {
 		return nil, fmt.Errorf("build request: %w", err)
 	}

@@ -10,7 +10,7 @@ Everything is JSON under `/api`, same origin, and no login code in the API itsel
 
 | Request | Meaning |
 |---|---|
-| `GET /api/state` | `{drops: [Drop], last?: Change, version, watched, user?, inbox, songs, atticFiles, atticBytes, gaps}`; the newest 60 drops, newest first |
+| `GET /api/state` | `{drops: [Drop], last?: Change, version, watched, user?, inbox, songs, atticFiles, atticBytes, gaps, shares}`; `shares` says that matches made by hand go to AcoustID; the newest 60 drops, newest first |
 | `GET /api/events` | Server-sent events, each `data: Event`. Read `/state` (and the open page) again after `drop`, `inbox`, `library`, `gaps`; `step` carries progress and needs no request |
 | `POST /api/drops` `{name, files: [{path, size}]}` | Announces an upload: `{id, have: [path]}`. Skip the paths in `have`; that's how a broken upload resumes |
 | `PUT /api/drops/{id}/file?path=…` | One file as the raw body. Two or three at a time |
@@ -84,4 +84,4 @@ A 409 means the answer doesn't work; show its sentence.
 
 ## Change
 
-`{id, kind: "added" | "replaced" | "filled" | "aside" | "restored" | "undo", title, dir, evidence: [sentence], added: [Track], removed: [Track], attic: [entry], emptied: [entry], drop, undoes?, created, undone}`; `undone` is the time, 0 if it still stands. `Track` is `{path, dir, album, tags: {title, artist, albumArtist, album, track, disc, date, genre, …}, file: {codec, bits, rate, bitrate, duration, …}}`. An `undo` can't be undone; everything else with `undone: 0` offers it, and a 409 or 500 says why not.
+`{id, kind: "added" | "replaced" | "filled" | "aside" | "restored" | "undo", title, dir, evidence: [sentence], added: [Track], removed: [Track], attic: [entry], emptied: [entry], drop, undoes?, created, undone, shared?: {waiting, sent, due?, sentAt?}}`; `shared` counts matches that go to AcoustID or went there, only in the history; `undone` is the time, 0 if it still stands. `Track` is `{path, dir, album, tags: {title, artist, albumArtist, album, track, disc, date, genre, …}, file: {codec, bits, rate, bitrate, duration, …}}`. An `undo` can't be undone; everything else with `undone: 0` offers it, and a 409 or 500 says why not.

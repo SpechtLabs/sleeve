@@ -303,6 +303,15 @@ func (e *Engine) Answer(ctx context.Context, id int64, a *Answer) error {
 			return fmt.Errorf("%w: these files are already settled", ErrAnswer)
 		}
 	}
+	if a.Action != "replace" && a.Action != keepBoth { // those don't change what the music is
+		ids := make([]int64, 0, len(rows))
+		for _, r := range rows {
+			ids = append(ids, r.ID)
+		}
+		if err := e.DB.CancelShares(ctx, ids...); err != nil {
+			return err
+		}
+	}
 	if err := e.answer(ctx, d, q, a, rows, files); err != nil {
 		return err
 	}
@@ -365,15 +374,19 @@ func (e *Engine) answer(ctx context.Context, d *store.Drop, q *store.Question, a
 		e.mu.Lock()
 		defer e.mu.Unlock()
 		it := &item{row: rows[0], file: files[0], set: library.SingleTags(r, files[0].Tags.Year()), evidence: []string{"You chose the recording"}}
-		if done, err := e.fillsGap(ctx, d, it, r); done || err != nil {
-			return err
+		done, err := e.fillsGap(ctx, d, it, r)
+		if !done && err == nil {
+			err = e.shelveSingle(ctx, d, it)
 		}
-		return e.shelveSingle(ctx, d, it)
+		if err == nil {
+			e.share(ctx, chosen{row: rows[0], file: files[0], recording: r.ID, length: r.Length, direct: true})
+		}
+		return err
 	case "tags":
 		return e.answerTags(ctx, d, a, rows, files)
 	case "bonus":
 		return e.answerBonus(ctx, d, q, a, rows, files)
-	case "replace", "keep-both":
+	case "replace", keepBoth:
 		return e.answerReplace(ctx, d, q, a, rows, files)
 	case "discard":
 		e.mu.Lock()
@@ -417,12 +430,23 @@ func (e *Engine) onRelease(ctx context.Context, id string, rows []*store.File, f
 	return items, nil
 }
 
+// keepBoth is the answer that leaves the library's copy where it is.
+const keepBoth = "keep-both"
+
 func (e *Engine) answerRelease(ctx context.Context, d *store.Drop, a *Answer, rows []*store.File, files []*music.File) error {
 	items, err := e.onRelease(ctx, a.Release, rows, files)
 	if err != nil {
 		return err
 	}
-	return e.album(ctx, d, items)
+	if err := e.album(ctx, d, items); err != nil {
+		return err
+	}
+	for _, it := range items {
+		if t := it.fit.Track; it.fit.OK { // not if only the length speaks for it
+			e.share(ctx, chosen{row: it.row, file: it.file, recording: t.Recording.ID, length: t.Length})
+		}
+	}
+	return nil
 }
 
 func (e *Engine) answerReplace(ctx context.Context, d *store.Drop, q *store.Question, a *Answer, rows []*store.File, files []*music.File) error {
@@ -439,7 +463,7 @@ func (e *Engine) answerReplace(ctx context.Context, d *store.Drop, q *store.Ques
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	if a.Action == "keep-both" {
+	if a.Action == keepBoth {
 		return e.newAlbum(ctx, d, items)
 	}
 	old, err := e.DB.TracksIn(ctx, body.Existing.Dir)

@@ -44,6 +44,8 @@ type stateView struct {
 	AtticFiles int    `json:"atticFiles"`
 	AtticBytes int64  `json:"atticBytes"`
 	Gaps       int    `json:"gaps"`
+	// Shares says that matches made by hand go to AcoustID.
+	Shares bool `json:"shares"`
 }
 
 const (
@@ -54,7 +56,7 @@ const (
 
 func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 	ctx, db := r.Context(), s.engine.DB
-	v := stateView{Version: s.cfg.Version, Watched: s.engine.WatchedDir(), Drops: []dropView{}}
+	v := stateView{Version: s.cfg.Version, Watched: s.engine.WatchedDir(), Shares: s.engine.Shares(), Drops: []dropView{}}
 	ds, err := db.Drops(ctx, recentDrops)
 	if err != nil {
 		s.problem(w, r, err)

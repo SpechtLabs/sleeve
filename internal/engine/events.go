@@ -10,6 +10,8 @@ const (
 	StepShelve   = "shelve"
 )
 
+const eventLibrary = "library"
+
 // Event tells the web page that something changed.
 type Event struct {
 	Kind    string `json:"kind"` // drop, step, inbox, library

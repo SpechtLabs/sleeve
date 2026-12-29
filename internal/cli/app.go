@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 
 	humane "github.com/sierrasoftworks/humane-errors-go"
@@ -68,14 +69,25 @@ func (s *settings) open(ctx context.Context, log *slog.Logger) (*engine.Engine, 
 		return nil, nil, humane.Wrap(err, "can't open the database", "Check that "+s.data+" is writable and on a local disk.")
 	}
 	agent, key := env("SLEEVE_USER_AGENT", userAgent(s.version)), os.Getenv("SLEEVE_ACOUSTID_KEY")
+	user, share, err := os.Getenv("SLEEVE_ACOUSTID_USER_KEY"), false, error(nil)
+	if v := os.Getenv("SLEEVE_ACOUSTID_SHARE"); v != "" {
+		if share, err = strconv.ParseBool(v); err != nil {
+			_ = db.Close()
+			return nil, nil, humane.New("$SLEEVE_ACOUSTID_SHARE is neither true nor false", "Set it to true to share the matches you make by hand, or leave it out.")
+		}
+	}
+	if share = share && !s.offline; share && (key == "" || user == "") {
+		_ = db.Close()
+		return nil, nil, humane.New("sharing matches needs both AcoustID keys", "Set $SLEEVE_ACOUSTID_KEY and $SLEEVE_ACOUSTID_USER_KEY, or leave out $SLEEVE_ACOUSTID_SHARE.")
+	}
 	var opts []musicbrainz.Option
 	if s.offline {
 		key = "" // AcoustID without a key answers from memory
 		opts = append(opts, musicbrainz.Offline())
 	}
 	e, err := engine.New(
-		engine.Config{Library: s.library, Work: s.work, Workers: s.workers},
-		db, musicbrainz.New(db, agent, opts...), acoustid.New(db, key, os.Getenv("SLEEVE_ACOUSTID_USER_KEY")), cover.New(db, agent, s.offline), log,
+		engine.Config{Library: s.library, Work: s.work, Workers: s.workers, Share: share},
+		db, musicbrainz.New(db, agent, opts...), acoustid.New(db, key, user), cover.New(db, agent, s.offline), log,
 	)
 	if err != nil {
 		_ = db.Close()

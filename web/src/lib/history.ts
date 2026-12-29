@@ -1,4 +1,4 @@
-import { codecName, dayName, plural, size } from "./format";
+import { codecName, dayName, plural, size, when } from "./format";
 import type { Change } from "./types";
 
 /** "Artist - Album" as the server titles things, split for a spine. */
@@ -45,9 +45,30 @@ export function undoEffect(change: Change): string {
   if (removed) parts.push(`puts back the ${plural(removed, "track")} it replaced`);
   if (!added && aside) parts.push(`brings ${plural(aside, "file")} back from the attic to the inbox`);
   if (back && !removed) parts.push(`returns ${plural(back, "copy", "copies")} to the attic`);
-  if (!parts.length) return "Puts things back the way they were before.";
-  const text = parts.join(" and ");
-  return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
+  const text = parts.length ? parts.join(" and ") : "puts things back the way they were before";
+  const sharing = change.shared?.sent
+    ? " AcoustID keeps what sleeve already told it."
+    : change.shared?.waiting
+      ? " Nothing goes to AcoustID then."
+      : "";
+  return `${text.charAt(0).toUpperCase()}${text.slice(1)}.${sharing}`;
+}
+
+/** What happens to matches that you made by hand, or nothing if they stay here. */
+export function sharingLine(change: Change, now = Date.now()): { title: string; text: string } | undefined {
+  const { waiting = 0, sent = 0, due = 0, sentAt = 0 } = change.shared ?? {};
+  if (change.undone && !sent) return undefined;
+  if (sent)
+    return {
+      title: "Shared with AcoustID.",
+      text: `Told it what ${sent === 1 ? "this song is" : `${sent} of these songs are`}, ${when(sentAt)}.`,
+    };
+  if (!waiting) return undefined;
+  const hours = Math.max(1, Math.round((due * 1000 - now) / 3_600_000));
+  return {
+    title: "Goes to AcoustID.",
+    text: `${waiting === 1 ? "Your match is" : `${waiting} of your matches are`} new there. sleeve sends ${waiting === 1 ? "it" : "them"} ${due * 1000 <= now ? "soon" : `in ${plural(hours, "hour")}`}, unless you undo this.`,
+  };
 }
 
 export interface Day {

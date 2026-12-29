@@ -100,6 +100,7 @@ export function startMock(port: number): Server {
     watched: "/media/.sleeve/incoming",
     inbox: questions.length,
     songs: 2565,
+    shares: true,
     atticFiles: attic.length,
     atticBytes: attic.reduce((sum, entry) => sum + entry.size, 0),
     gaps: gaps.filter((gap) => !gap.hidden && (gap.marks ?? []).some((there) => !there)).length,
@@ -138,6 +139,10 @@ export function startMock(port: number): Server {
       drop: question.drop,
       created: now(),
       undone: 0,
+      shared:
+        body.action === "release" || body.action === "recording"
+          ? { waiting: 1, sent: 0, due: now() + 86_400 }
+          : undefined,
     };
     changes = [change, ...changes];
     if (discard)
