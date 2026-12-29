@@ -215,28 +215,20 @@ func (e *Engine) checkOne(ctx context.Context, r *store.File) (*music.File, erro
 	return f, nil
 }
 
-const lookups = 4 // at the same time; the client keeps to the allowed rate
-
-// listen asks AcoustID about every file.
+// listen asks AcoustID about every file. It stops at the first refusal instead
+// of asking for the rest too.
 func (e *Engine) listen(ctx context.Context, d *store.Drop, files []*music.File) (map[string][]acoustid.Hit, error) {
-	out, errs := map[string][]acoustid.Hit{}, make([]error, len(files))
-	var mu sync.Mutex
-	var done atomic.Int64
-	slots, wg := make(chan struct{}, lookups), sync.WaitGroup{}
+	out := map[string][]acoustid.Hit{}
 	e.step(d, StepIdentify, 0, len(files))
 	for i, f := range files {
-		slots <- struct{}{}
-		wg.Go(func() {
-			defer func() { <-slots }()
-			hits, err := e.AcoustID.Lookup(ctx, f)
-			mu.Lock()
-			out[f.SHA256], errs[i] = hits, err
-			mu.Unlock()
-			e.step(d, StepIdentify, int(done.Add(1)), len(files))
-		})
+		hits, err := e.AcoustID.Lookup(ctx, f)
+		if err != nil {
+			return nil, err
+		}
+		out[f.SHA256] = hits
+		e.step(d, StepIdentify, i+1, len(files))
 	}
-	wg.Wait()
-	return out, errors.Join(errs...)
+	return out, nil
 }
 
 // pictures returns the images that look like a front cover in the folders of

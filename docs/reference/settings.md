@@ -45,9 +45,13 @@ Groups that may use the page, separated by commas. They have to be in the token 
 
 Application key for lookups by sound, free from [acoustid.org](https://acoustid.org/new-application). Without it, sleeve only recognises music by disc layout, names and lengths.
 
+### `SLEEVE_ACOUSTID_USER_KEY`
+
+Your personal AcoustID key. Sign in at [acoustid.org/api-key](https://acoustid.org/api-key) and copy it. From 1 January 2027, AcoustID refuses lookups without it, and drops with new songs pause until you add it.
+
 ### `SLEEVE_USER_AGENT`
 
-How sleeve introduces itself to MusicBrainz, which asks for a way to contact you. The default is generic and names nobody.
+How sleeve introduces itself to MusicBrainz and the Cover Art Archive. MusicBrainz asks for a way to reach whoever is responsible, so the default names sleeve, its version and its page on GitHub. It says nothing about you.
 
 ### `SLEEVE_JELLYFIN_URL`, `SLEEVE_JELLYFIN_KEY`, `SLEEVE_JELLYFIN_PATH`
 

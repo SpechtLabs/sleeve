@@ -7,6 +7,7 @@
 #   SLEEVE_GID=100
 #   SLEEVE_MEDIA=…             the shared folder, /volume1/Media if left out
 #   SLEEVE_ACOUSTID_KEY=…      free, from https://acoustid.org/new-application
+#   SLEEVE_ACOUSTID_USER_KEY=… your own, from https://acoustid.org/api-key
 #   SLEEVE_USERS=…             Tailscale logins that may use the page
 #   SLEEVE_ORIGINS=…           the address you open, https://….ts.net
 #   SLEEVE_JELLYFIN_KEY=…      Jellyfin > Dashboard > API keys
@@ -39,6 +40,7 @@ services:
     environment:
       TZ: ${TZ:-Europe/Berlin}
       SLEEVE_ACOUSTID_KEY: ${SLEEVE_ACOUSTID_KEY:-}
+      SLEEVE_ACOUSTID_USER_KEY: ${SLEEVE_ACOUSTID_USER_KEY:-}
       SLEEVE_USERS: ${SLEEVE_USERS:-}
       SLEEVE_ORIGINS: ${SLEEVE_ORIGINS:-}
       SLEEVE_OIDC_ISSUER: ${SLEEVE_OIDC_ISSUER:-}

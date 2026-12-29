@@ -43,7 +43,7 @@ func startWith(t *testing.T, root string, cfg server.Config, signIn *login.Confi
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	e, err := engine.New(engine.Config{Library: filepath.Join(root, "Music"), Work: filepath.Join(root, "work"), Workers: 1}, db,
-		musicbrainz.New(db, "test", musicbrainz.Offline()), acoustid.New(db, ""), cover.New(db, "test", true), slog.New(slog.DiscardHandler))
+		musicbrainz.New(db, "test", musicbrainz.Offline()), acoustid.New(db, "", ""), cover.New(db, "test", true), slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}

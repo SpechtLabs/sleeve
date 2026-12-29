@@ -33,12 +33,14 @@ docker compose logs --tail 50 sleeve
 
 ## A drop is paused
 
-*MusicBrainz is overloaded or can't be reached. sleeve tries again every minute.* You don't have to do anything. MusicBrainz sheds load at busy times, and other drops go on in the meantime.
+*MusicBrainz is overloaded or can't be reached. sleeve tries again by itself.* You don't have to do anything. MusicBrainz sheds load at busy times, and other drops go on in the meantime. The breaks grow from one minute to fifteen while nothing gets through, so sleeve doesn't add to the load. A restart doesn't speed it up.
+
+*AcoustID doesn't accept sleeve's keys.* One of the two keys is missing or wrong. Set [`SLEEVE_ACOUSTID_KEY`](../reference/settings.md#sleeve-acoustid-key) and [`SLEEVE_ACOUSTID_USER_KEY`](../reference/settings.md#sleeve-acoustid-user-key), then run `docker compose up -d`. The drop carries on by itself.
 
 ## Everything ends up in the inbox
 
 - Without an AcoustID key, files with poor tags can't be recognised. The log says at the start if the key is missing. After adding it, run `docker compose up -d`; a restart doesn't read `.env`.
-- The key has to be an [application key](https://acoustid.org/new-application), not the one from your profile.
+- `SLEEVE_ACOUSTID_KEY` has to be an [application key](https://acoustid.org/new-application). The one from your profile belongs in `SLEEVE_ACOUSTID_USER_KEY`.
 - Drop an album as one folder. Song by song, there's no album to recognise.
 
 ## A match is wrong
