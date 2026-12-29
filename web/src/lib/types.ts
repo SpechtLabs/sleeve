@@ -15,6 +15,22 @@ export interface LiveEvent {
   total: number;
 }
 
+/** What files of a drop turned out to be: one song, or several songs of an album. */
+export interface Found {
+  state: "shelved" | "known" | "attic" | "asked";
+  artist?: string;
+  /** Of the song, or of the album if there are several files. */
+  title: string;
+  /** Only for a single song that lives in an album folder. */
+  album?: string;
+  year?: string;
+  dir?: string;
+  path?: string;
+  files: number;
+  question?: number;
+  file?: { codec: string; bits?: number; rate: number; bitrate: number; duration: number };
+}
+
 export interface Drop {
   id: number;
   name: string;
@@ -27,6 +43,9 @@ export interface Drop {
   finished: number;
   count: Partial<Record<FileState, number>> | null;
   files: number;
+  found?: Found[] | null;
+  /** Songs and albums beyond the ones in `found`. */
+  foundMore?: number;
   step?: LiveEvent;
 }
 

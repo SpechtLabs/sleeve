@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { CountLine, Note, Skeleton, Steps } from "@/components/parts";
+import { CountLine, Note, PlayButton, Skeleton, Spine, Steps } from "@/components/parts";
 import { send } from "@/lib/client";
 import { countOf, isPaused } from "@/lib/count";
-import { dayName, duration, plural, size, timeOfDay } from "@/lib/format";
+import { clock, dayName, duration, plural, quality, size, timeOfDay } from "@/lib/format";
+import { foundName, foundWhere } from "@/lib/found";
 import { type Upload, useLive } from "@/lib/live";
-import type { Drop } from "@/lib/types";
+import type { Drop, Found } from "@/lib/types";
 
 function SleeveArt() {
   return (
@@ -109,6 +110,51 @@ function head(drop: Drop): string {
   return parts.join(", ");
 }
 
+/** What the files turned out to be. The name of a file says little, so this is the answer people look for. */
+function FoundList({ found, more, drop }: { found: Found[]; more: number; drop: number }) {
+  if (!found.length) return null;
+  return (
+    <div className="found">
+      {found.map((item) => {
+        const { who, what, seed } = foundName(item);
+        return (
+          <Spine
+            key={`${item.state} ${item.path ?? item.dir ?? item.question}`}
+            href={item.question ? `/inbox?case=${item.question}` : undefined}
+            seed={seed}
+            cover={item.dir ? `/api/cover?dir=${encodeURIComponent(item.dir)}` : undefined}
+            who={who}
+            what={what}
+            sub={foundWhere(item)}
+            ask={item.state === "asked"}
+            meta={
+              item.path &&
+              item.file && (
+                <span className="found-meta">
+                  <span>
+                    {quality(item.file)}
+                    <br />
+                    {clock(item.file.duration)}
+                  </span>
+                  <PlayButton src={`/api/audio?track=${encodeURIComponent(item.path)}`} what={what || who} />
+                </span>
+              )
+            }
+          />
+        );
+      })}
+      {more > 0 && (
+        <p className="t-small quiet pt-2">
+          And {more} more.{" "}
+          <Link className="link" href={`/history?drop=${drop}`}>
+            See all in History
+          </Link>
+        </p>
+      )}
+    </div>
+  );
+}
+
 function DropRow({ drop }: { drop: Drop }) {
   const { steps, reload } = useLive();
   const { act, problem, busy } = useAct(reload);
@@ -121,6 +167,7 @@ function DropRow({ drop }: { drop: Drop }) {
         <h3 className="t-sub">{drop.name}</h3>
         <span className="t-small quiet">{head(drop)}</span>
       </div>
+      {drop.state === "done" && <FoundList found={drop.found ?? []} more={drop.foundMore ?? 0} drop={drop.id} />}
 
       {drop.state === "failed" && (
         <Note
@@ -169,6 +216,7 @@ function DropRow({ drop }: { drop: Drop }) {
           {step.total > 0 ? `${step.done} of ${step.total}` : ""}
         </p>
       )}
+      {drop.state !== "done" && <FoundList found={drop.found ?? []} more={drop.foundMore ?? 0} drop={drop.id} />}
       {count.others && <p className="t-small quiet">{count.others}</p>}
       {drop.state === "done" && count.total === 0 && !count.others && (
         <p className="t-small quiet">Nothing in this drop was audio.</p>

@@ -48,6 +48,10 @@ An [AcoustID key](../reference/settings.md#services) matters here: without names
 
 Expect a stack of questions at the end. Suggestions from the same pile are grouped, so you can [accept them together](answer-questions.md#many-at-once).
 
+## See what a file turned out to be
+
+Under the name of a drop, sleeve shows what it found: cover, artist, title, and the album it's on. You see this for music that was on your shelf already, too, so you can drop a file called `untitled (3).mp3` just to learn what it is. For a single song there's also the quality of the copy in your library, and a button that plays 20 seconds of it.
+
 ## What the sum means
 
 Every drop shows where its files are, and the numbers always add up:

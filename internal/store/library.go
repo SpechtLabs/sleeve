@@ -72,6 +72,7 @@ type Settled struct {
 	State  string `json:"state"`
 	Note   string `json:"note,omitempty"`
 	Result string `json:"result,omitempty"`
+	Twin   string `json:"twin,omitempty"` // the song in the library that made this one unnecessary
 	ID     int64  `json:"id"`
 }
 
@@ -122,7 +123,7 @@ func (s *Store) FinishChange(ctx context.Context, c *Change) error {
 			}
 		}
 		for _, f := range c.Settled {
-			if _, err := tx.ExecContext(ctx, `UPDATE files SET state = ?, note = ?, result = ? WHERE id = ?`, f.State, f.Note, f.Result, f.ID); err != nil {
+			if _, err := tx.ExecContext(ctx, `UPDATE files SET state = ?, note = ?, result = ?, twin = ? WHERE id = ?`, f.State, f.Note, f.Result, f.Twin, f.ID); err != nil {
 				return err
 			}
 		}

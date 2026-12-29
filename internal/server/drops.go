@@ -13,6 +13,23 @@ type dropView struct {
 	Count map[string]int `json:"count"`
 	Files int            `json:"files"`
 	Step  *engine.Event  `json:"step,omitempty"`
+	// Found says what the files turned out to be; FoundMore counts what didn't fit.
+	Found     []foundView `json:"found"`
+	FoundMore int         `json:"foundMore,omitempty"`
+}
+
+type foundView struct {
+	store.Found
+	File *fileView `json:"file,omitempty"`
+}
+
+// fileView is the quality of the copy in the library.
+type fileView struct {
+	Codec    string  `json:"codec"`
+	Bits     int     `json:"bits,omitempty"`
+	Rate     int     `json:"rate"`
+	Bitrate  int     `json:"bitrate"`
+	Duration float64 `json:"duration"`
 }
 
 type stateView struct {
@@ -32,6 +49,7 @@ type stateView struct {
 const (
 	recentDrops = 60
 	lookBack    = 10
+	foundLimit  = 5
 )
 
 func (s *Server) state(w http.ResponseWriter, r *http.Request) {
@@ -83,6 +101,17 @@ func (s *Server) view(r *http.Request, d *store.Drop) (dropView, error) {
 	}
 	if e, ok := s.engine.Events.Step(d.ID); ok {
 		v.Step = &e
+	}
+	if err != nil {
+		return v, err
+	}
+	found, more, err := s.engine.DB.FoundIn(r.Context(), d.ID, foundLimit)
+	v.Found, v.FoundMore = make([]foundView, len(found)), more
+	for i, f := range found {
+		v.Found[i].Found = f
+		if x := f.File; x != nil {
+			v.Found[i].File = &fileView{Codec: x.Codec, Bits: x.Bits, Rate: x.Rate, Bitrate: x.Bitrate, Duration: x.Duration}
+		}
 	}
 	return v, err
 }

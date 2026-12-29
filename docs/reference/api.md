@@ -34,10 +34,13 @@ Everything is JSON under `/api`, same origin, and no login code in the API itsel
 
 ## Drop
 
-`{id, name, origin: "browser" | "watched folder" | "command line" | "attic", state, message?, bytes, others: {".jpg": 3}, created, finished, count: {state: n}, files, step?: Event}`
+`{id, name, origin: "browser" | "watched folder" | "command line" | "attic", state, message?, bytes, others: {".jpg": 3}, created, finished, count: {state: n}, files, found: [Found], foundMore?, step?: Event}`
 
 - `state`: `receiving` (upload runs or broke off), `waiting` (its turn comes later, or paused if there is a `message`), `working`, `done`, `failed` (`message` says why), `canceled`.
 - `count` by file state: `shelved`, `asked` (waits in the inbox), `attic`, `known` (the library has exactly this audio already; term: "already on your shelf"), `undone`, `new` (still working, or stopped if the drop failed). The sum is `files`. While `receiving`, `files` is 0: use what the page itself announced.
+- `found` says what the files turned out to be, at most 5 entries, the largest first; `foundMore` counts the rest. `Found` is `{state, artist?, title, album?, year?, dir?, path?, files, question?, file?: {codec, bits?, rate, bitrate, duration}}`.
+  - With one file it's the song: `title` is the song's, `path` and `file` describe the copy in the library, and `album` is there if it lives in an album folder. With several files it's the album.
+  - `state` is `shelved`, `known`, `attic` (the library has it in the same or better quality; `path` is that copy) or `asked` (`question` is the case in the inbox, and `title` its name).
 
 ## Event
 

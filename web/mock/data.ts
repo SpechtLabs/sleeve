@@ -366,6 +366,31 @@ export function questions(): Question[] {
 export function drops(): Drop[] {
   return [
     {
+      id: 7,
+      name: "untitled (3).mp3",
+      origin: "browser",
+      state: "done",
+      bytes: 9_100_000,
+      others: {},
+      created: ago(4),
+      finished: ago(3),
+      count: { known: 1 },
+      files: 1,
+      found: [
+        {
+          state: "known",
+          artist: "The Paper Meridians",
+          title: "Ice Machine",
+          album: "Low Sun Motel",
+          year: "2006",
+          dir: "The Paper Meridians/Low Sun Motel (2006)",
+          path: "The Paper Meridians/Low Sun Motel (2006)/03 - Ice Machine.flac",
+          files: 1,
+          file: { codec: "flac", bits: 16, rate: 44100, bitrate: 900, duration: 227 },
+        },
+      ],
+    },
+    {
       id: 5,
       name: "Glasshouse Weather",
       origin: "browser",
@@ -402,6 +427,25 @@ export function drops(): Drop[] {
       finished: 0,
       count: { shelved: 121, asked: 15, attic: 29, known: 17, new: 32 },
       files: 214,
+      found: [
+        {
+          state: "shelved",
+          artist: "Harbour Static",
+          title: "Night Ferry Timetable",
+          year: "2014",
+          dir: "Harbour Static/Night Ferry Timetable (2014)",
+          files: 11,
+        },
+        {
+          state: "attic",
+          artist: "Tolliver Finch",
+          title: "Signal Fires",
+          year: "2003",
+          dir: "Tolliver Finch/Signal Fires (2003)",
+          files: 5,
+        },
+      ],
+      foundMore: 38,
       step: {
         kind: "step",
         drop: 2,
@@ -435,6 +479,7 @@ export function drops(): Drop[] {
       finished: ago(132),
       count: { asked: 1 },
       files: 1,
+      found: [{ state: "asked", title: cover("Lanterns", wren).replace(".opus", ""), files: 1, question: 4 }],
     },
     {
       id: 1,
@@ -447,6 +492,16 @@ export function drops(): Drop[] {
       finished: ago(219),
       count: { shelved: 11 },
       files: 11,
+      found: [
+        {
+          state: "shelved",
+          artist: "The Paper Meridians",
+          title: "Low Sun Motel",
+          year: "2006",
+          dir: "The Paper Meridians/Low Sun Motel (2006)",
+          files: 11,
+        },
+      ],
     },
   ];
 }

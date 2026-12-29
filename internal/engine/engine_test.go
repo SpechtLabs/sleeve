@@ -205,6 +205,15 @@ func (b *bench) count(d *store.Drop) map[string]int {
 	return n
 }
 
+func (b *bench) found(d *store.Drop) []store.Found {
+	b.Helper()
+	f, _, err := b.e.DB.FoundIn(b.Context(), d.ID, 10)
+	if err != nil {
+		b.Fatal(err)
+	}
+	return f
+}
+
 func (b *bench) questions() []*store.Question {
 	b.Helper()
 	qs, err := b.e.DB.OpenQuestions(b.Context())
@@ -250,6 +259,17 @@ func TestAlbumThenTheSameAgain(t *testing.T) {
 		t.Errorf("the second drop: %v", n)
 	}
 	b.want("library after the second drop", b.library(), paths(".flac", 1, 2, 3, 4)...)
+	if f := b.found(again); len(f) != 1 || f[0].State != store.FileKnown || f[0].Files != songs4 || f[0].Artist != "Odile Marrow" || f[0].Path != "" {
+		t.Errorf("the second drop became %+v", f)
+	}
+	// One song under a name that says nothing.
+	nameless := filepath.Join(b.src, "untitled.flac")
+	if err := os.Rename(b.song("one/2.flac", 2, seconds(2), "Slow Water", "Odile Marrow", ""), nameless); err != nil {
+		t.Fatal(err)
+	}
+	if f := b.found(b.drop(nameless)); len(f) != 1 || f[0].Title != "Slow Water" || f[0].Album == "" || f[0].Path != paths(".flac", 2)[0] || f[0].File == nil {
+		t.Errorf("a nameless file became %+v", f)
+	}
 	if left := tree(b.e.incoming()); len(left) > 0 {
 		t.Errorf("incoming isn't empty: %v", left)
 	}
@@ -287,6 +307,9 @@ func TestBetterCopyWinsAndUndoBringsTheOldOneBack(t *testing.T) {
 	if n := b.count(d); n[store.FileAttic] != songs4 {
 		t.Errorf("the worse copy: %v", n)
 	}
+	if f := b.found(d); len(f) != 1 || f[0].State != store.FileAttic || f[0].Files != songs4 || f[0].Title == "" {
+		t.Errorf("the worse copy became %+v", f)
+	}
 }
 
 func TestMissingSongFillsTheGap(t *testing.T) {
@@ -312,6 +335,13 @@ func TestUnknownCoverAsksOnceAndARuleAnswersTheRest(t *testing.T) {
 	qs := b.questions()
 	if len(qs) != 2 {
 		t.Fatalf("%d questions", len(qs))
+	}
+	twice := b.drop(filepath.Dir(p))
+	if f := b.found(twice); len(f) != 2 || f[0].State != store.FileAsked || f[0].Question == 0 || f[0].Title == "" {
+		t.Errorf("files that wait already became %+v", f)
+	}
+	if f, more, err := b.e.DB.FoundIn(t.Context(), twice.ID, 1); err != nil || len(f) != 1 || more != 1 {
+		t.Errorf("with a limit: %+v, %d more, %v", f, more, err)
 	}
 	var body question
 	if err := json.Unmarshal(qs[0].Body, &body); err != nil {
