@@ -10,7 +10,7 @@ You can point sleeve at a folder full of music. It reads everything and changes 
 
 ## What happens on the first start
 
-sleeve decodes every song once, to know its quality, its sound and whether it's damaged. For a few thousand songs on a NAS that takes hours. Until it's done the page doesn't open and Docker calls the container `unhealthy`; the log then says `read the library` and `sleeve is ready`. If you interrupt it, it continues where it was. Later starts take seconds.
+sleeve decodes every song once, to know its quality, its sound and whether it's damaged. For a few thousand songs on a NAS that takes an hour or more. Until it's done the page shows how far it is; then it opens by itself, and the log says `read the library` and `sleeve is ready`. If you interrupt it, it continues where it was. Later starts take seconds.
 
 Your files keep their names, tags and places. sleeve only touches one of them when you drop something that belongs to it.
 
