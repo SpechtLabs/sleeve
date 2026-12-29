@@ -82,6 +82,8 @@ export interface State {
   last?: Change;
   version: string;
   watched: string;
+  /** Who signed in, if sleeve has a sign-in of its own. */
+  user?: string;
   inbox: number;
   songs: number;
   atticFiles: number;

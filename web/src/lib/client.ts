@@ -36,6 +36,12 @@ export function errorSentence(status: number, text: string): string {
   return `sleeve answered with status ${status}. Nothing was changed; try again.`;
 }
 
+/** Signs out. The page that follows needs no session. */
+export async function signOut(): Promise<void> {
+  await send("POST", "/auth/logout");
+  window.location.assign("/auth/logout");
+}
+
 /** Changes something. */
 export function send<T = void>(method: "POST" | "DELETE", path: string, body?: unknown): Promise<T> {
   return request<T>(path, {

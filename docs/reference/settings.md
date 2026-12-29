@@ -25,9 +25,19 @@ These belong to `compose.yaml` and not to sleeve itself.
 
 Tailscale logins that may use the page, separated by commas. Empty lets everybody in who reaches the port.
 
+With the sign-in below, these are email addresses or user names at the provider, and empty lets nobody in except the groups.
+
 ### `SLEEVE_ORIGINS`
 
-Full addresses of the page, separated by commas, such as `https://sleeve.example.ts.net`. Requests from other sites are refused.
+Full addresses of the page, separated by commas, such as `https://sleeve.example.ts.net`. Requests from other sites are refused. A sign-in returns to the address it started at.
+
+### `SLEEVE_OIDC_ISSUER`, `SLEEVE_OIDC_CLIENT_ID`, `SLEEVE_OIDC_CLIENT_SECRET`
+
+An OpenID Connect provider that signs people in, and sleeve's client there. The redirect address is `/auth/callback` on the page. sleeve then ignores the header of Tailscale Serve. If only some of these are set, sleeve refuses to start. [Open it to yourself only](../guides/access.md#let-sleeve-sign-people-in) has the steps.
+
+### `SLEEVE_OIDC_GROUPS`
+
+Groups that may use the page, separated by commas. They have to be in the token as `groups`.
 
 ## Services
 

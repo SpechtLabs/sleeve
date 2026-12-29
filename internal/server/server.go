@@ -13,17 +13,20 @@ import (
 	"time"
 
 	"github.com/spechtlabs/sleeve/internal/engine"
+	"github.com/spechtlabs/sleeve/internal/login"
 )
 
 // Config says who may use the page.
 type Config struct {
-	// Users are the Tailscale logins that may use sleeve. Empty means that
+	// Users are the Tailscale logins that may use sleeve without Login. Empty means that
 	// everybody who reaches the port may, which is fine only behind Tailscale
 	// Serve or on a trusted network.
 	Users []string
 	// Origins are extra addresses that the page may be opened under.
 	Origins []string
 	Version string
+	// Login signs people in. Without it, sleeve believes the proxy in front.
+	Login *login.Login
 }
 
 // Server answers the web page.
@@ -73,15 +76,50 @@ func New(cfg Config, e *engine.Engine, page http.Handler, log *slog.Logger) (htt
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok\n")) })
 	mux.Handle("/api/", s.known(guard.Handler(api)))
+	if cfg.Login != nil {
+		mux.Handle("/auth/", cfg.Login)
+		page = s.signedIn(page)
+	}
 	mux.Handle("/", page)
 	return mux, nil
 }
 
-// known lets only the configured Tailscale users in. Tailscale Serve sets the
-// header and removes it from requests that try to bring their own.
+// signedIn sends people to the sign-in before they see the page. Its scripts and
+// pictures hold nothing private, and a redirect would only break them.
+func (s *Server) signedIn(page http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet && strings.Contains(r.Header.Get("Accept"), "text/html") {
+			who, err := s.cfg.Login.Who(r)
+			if err != nil {
+				s.problem(w, r, err)
+				return
+			}
+			if who == "" {
+				w.Header().Set("Cache-Control", "no-store")
+				s.cfg.Login.Ask(w, r)
+				return
+			}
+		}
+		page.ServeHTTP(w, r)
+	})
+}
+
+// known lets only people in who may use sleeve. Without a sign-in of its own,
+// it believes the header that Tailscale Serve sets, and that Tailscale Serve
+// removes from requests that try to bring their own.
 func (s *Server) known(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if len(s.cfg.Users) > 0 && !slices.Contains(s.cfg.Users, r.Header.Get("Tailscale-User-Login")) {
+		if s.cfg.Login != nil {
+			who, err := s.cfg.Login.Who(r)
+			if err != nil {
+				s.problem(w, r, err)
+				return
+			}
+			if who == "" {
+				fail(w, http.StatusUnauthorized, "You're signed out. Reload the page to sign in again.")
+				return
+			}
+		} else if len(s.cfg.Users) > 0 && !slices.Contains(s.cfg.Users, r.Header.Get("Tailscale-User-Login")) {
 			fail(w, http.StatusForbidden, "You're signed in as someone sleeve doesn't know. Ask the owner to add your Tailscale name to the list of allowed users.")
 			return
 		}

@@ -1,7 +1,9 @@
 package server_test
 
 import (
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -11,10 +13,12 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/spechtlabs/sleeve/internal/acoustid"
 	"github.com/spechtlabs/sleeve/internal/cover"
 	"github.com/spechtlabs/sleeve/internal/engine"
+	"github.com/spechtlabs/sleeve/internal/login"
 	"github.com/spechtlabs/sleeve/internal/musicbrainz"
 	"github.com/spechtlabs/sleeve/internal/server"
 	"github.com/spechtlabs/sleeve/internal/store"
@@ -27,6 +31,12 @@ func start(t *testing.T, users ...string) string {
 
 func startIn(t *testing.T, root string, users ...string) string {
 	t.Helper()
+	return startWith(t, root, server.Config{Users: users, Version: "test"}, nil)
+}
+
+// startWith also sets up a sign-in, if there's one.
+func startWith(t *testing.T, root string, cfg server.Config, signIn *login.Config) string {
+	t.Helper()
 	db, err := store.Open(t.Context(), filepath.Join(root, "sleeve.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -37,7 +47,15 @@ func startIn(t *testing.T, root string, users ...string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := server.New(server.Config{Users: users, Version: "test"}, e, http.NotFoundHandler(), slog.New(slog.DiscardHandler))
+	if signIn != nil {
+		if cfg.Login, err = login.New(*signIn, db, slog.New(slog.DiscardHandler)); err != nil {
+			t.Fatal(err)
+		}
+		if err := db.SaveSession(t.Context(), hashOf("a-session"), "ines@example.com", time.Now().Add(time.Hour)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h, err := server.New(cfg, e, http.NotFoundHandler(), slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,6 +98,42 @@ func TestOnlyKnownUsers(t *testing.T) {
 	}
 	if code, _ := ask(t, "GET", url+"/healthz", ""); code != http.StatusOK {
 		t.Errorf("health: %d", code)
+	}
+}
+
+func hashOf(s string) string {
+	sum := sha256.Sum256([]byte(s))
+	return hex.EncodeToString(sum[:])
+}
+
+func TestSignIn(t *testing.T) {
+	url := startWith(t, t.TempDir(), server.Config{Users: []string{"ines@example.com"}, Version: "test"}, &login.Config{
+		Issuer: "https://idp.example", ClientID: "sleeve", ClientSecret: "secret", Origins: []string{"https://sleeve.example"}, Users: []string{"ines@example.com"},
+	})
+	if code, _ := ask(t, "GET", url+"/api/state", "", "Tailscale-User-Login", "ines@example.com"); code != http.StatusUnauthorized {
+		t.Errorf("the header alone still opens it: %d", code)
+	}
+	if code, _ := ask(t, "GET", url+"/api/events", ""); code != http.StatusUnauthorized {
+		t.Errorf("events without a session: %d", code)
+	}
+	if code, body := ask(t, "GET", url+"/api/state", "", "Cookie", "__Host-sleeve-session=a-session"); code != http.StatusOK || !strings.Contains(body, `"user":"ines@example.com"`) {
+		t.Errorf("with a session: %d %s", code, body)
+	}
+	if code, _ := ask(t, "GET", url+"/healthz", ""); code != http.StatusOK {
+		t.Errorf("health: %d", code)
+	}
+	r, err := http.NewRequestWithContext(t.Context(), http.MethodGet, url+"/inbox?x=1", http.NoBody)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Header.Set("Accept", "text/html,*/*")
+	resp, err := http.DefaultTransport.RoundTrip(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusFound || resp.Header.Get("Location") != "/auth/login?to=%2Finbox%3Fx%3D1" {
+		t.Errorf("the page without a session: %d %s", resp.StatusCode, resp.Header.Get("Location"))
 	}
 }
 

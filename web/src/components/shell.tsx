@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Modal, PlayerProvider } from "@/components/parts";
-import { send } from "@/lib/client";
+import { send, signOut } from "@/lib/client";
 import { plural, size, when } from "@/lib/format";
 import { casesOf } from "@/lib/inbox";
 import { LiveProvider, useLive } from "@/lib/live";
@@ -155,7 +155,7 @@ function typing(target: EventTarget | null): boolean {
 function Frame({ children }: { children: ReactNode }) {
   const path = usePathname();
   const router = useRouter();
-  const { state, error, offline, reload, startUpload, chooseFiles, note, say, uploads } = useLive();
+  const { state, error, offline, signedOut, reload, startUpload, chooseFiles, note, say, uploads } = useLive();
   const { running } = useCounts();
   const { last, can, undo, problem } = useUndoLast();
   const [keys, setKeys] = useState(false);
@@ -259,13 +259,15 @@ function Frame({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", down);
   });
 
-  const connection = offline
-    ? "No connection to sleeve"
-    : error && !state
-      ? "sleeve doesn't answer"
-      : running
-        ? `Connected. ${plural(running, "drop")} running.`
-        : "Connected. All quiet.";
+  const connection = signedOut
+    ? "Signed out"
+    : offline
+      ? "No connection to sleeve"
+      : error && !state
+        ? "sleeve doesn't answer"
+        : running
+          ? `Connected. ${plural(running, "drop")} running.`
+          : "Connected. All quiet.";
   const sending = uploads.some((upload) => upload.state === "sending");
 
   return (
@@ -308,10 +310,31 @@ function Frame({ children }: { children: ReactNode }) {
                 Keys <kbd>?</kbd>
               </button>
             </div>
+            {state?.user && (
+              <div className="who">
+                <span title={state.user}>{state.user}</span>
+                <button
+                  type="button"
+                  className="link"
+                  onClick={() => signOut().catch((cause: Error) => say(cause.message))}
+                >
+                  Sign out
+                </button>
+              </div>
+            )}
           </div>
         </aside>
         <div className="min-w-0">
-          {offline && (
+          {signedOut && (
+            <div className="banner" role="status">
+              <b>You're signed out.</b>
+              <span>The work carries on on the NAS. Sign in again to see it.</span>
+              <button type="button" className="link" onClick={() => window.location.reload()}>
+                Sign in
+              </button>
+            </div>
+          )}
+          {offline && !signedOut && (
             <div className="banner" role="status">
               <b>Lost the connection to sleeve.</b>
               <span>

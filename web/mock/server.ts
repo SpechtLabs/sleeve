@@ -93,6 +93,7 @@ export function startMock(port: number): Server {
   }, 1200).unref();
 
   const state = () => ({
+    user: "ines@example.com",
     drops: [...drops].sort((a, b) => b.created - a.created),
     last: changes[0],
     version: "mock",
