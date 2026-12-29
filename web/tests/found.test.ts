@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { foundName, foundWhere } from "@/lib/found";
+import { foundCover, foundName, foundWhere } from "@/lib/found";
 import type { Found } from "@/lib/types";
 
 const song = (over: Partial<Found> = {}): Found => ({
@@ -33,4 +33,12 @@ test("a question goes by its own name", () => {
   expect(foundName(asked)).toMatchObject({ who: "Harbour Static", what: "Lanterns" });
   expect(foundName({ ...asked, title: "untitled (3)" })).toMatchObject({ who: "untitled (3)", what: "" });
   expect(foundWhere(asked)).toBe("Waiting for you in the inbox");
+});
+
+test("a single shows the picture inside the song", () => {
+  expect(foundCover(song({ dir: "Vesper Lanes/Singles", path: "Vesper Lanes/Singles/Brine & Salt.mp3" }))).toBe(
+    "/api/cover?dir=Vesper+Lanes%2FSingles&track=Vesper+Lanes%2FSingles%2FBrine+%26+Salt.mp3",
+  );
+  expect(foundCover(song({ dir: "Vesper Lanes/Salt Year" }))).toBe("/api/cover?dir=Vesper+Lanes%2FSalt+Year");
+  expect(foundCover(song())).toBeUndefined();
 });

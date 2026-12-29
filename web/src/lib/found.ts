@@ -34,3 +34,11 @@ export function foundWhere(found: Found): string {
   if (found.state === "known") return `Already on your shelf, ${place}`;
   return `Your shelf has it in the same or better quality, ${place}`;
 }
+
+/** Where the picture is: the folder's own, else the one inside the song. Singles share a folder, so only the song has one. */
+export function foundCover({ dir, path }: Found): string | undefined {
+  const query = new URLSearchParams();
+  if (dir) query.set("dir", dir);
+  if (path) query.set("track", path);
+  return query.size ? `/api/cover?${query}` : undefined;
+}
