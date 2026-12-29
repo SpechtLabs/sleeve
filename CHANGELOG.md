@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.5](https://github.com/SpechtLabs/sleeve/compare/v0.1.4...v0.1.5) (2026-12-29)
+
+
+### Features
+
+* be a better guest of MusicBrainz and AcoustID ([#35](https://github.com/SpechtLabs/sleeve/issues/35)) ([1acd57a](https://github.com/SpechtLabs/sleeve/commit/1acd57a48aae86ccbfabe0f27c40d0fecc9a76a4))
+
 ## [0.1.4](https://github.com/SpechtLabs/sleeve/compare/v0.1.3...v0.1.4) (2026-12-29)
 
 
