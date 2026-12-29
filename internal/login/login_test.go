@@ -16,6 +16,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -304,5 +305,68 @@ func TestSettings(t *testing.T) {
 				t.Error("the cookie travels without TLS")
 			}
 		})
+	}
+}
+
+func TestBrokenDatabase(t *testing.T) {
+	p := newProvider(t)
+	p.claims = map[string]any{"email": "ines@example.com"}
+	db, err := store.Open(t.Context(), filepath.Join(t.TempDir(), "sleeve.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	var l *Login
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { l.ServeHTTP(w, r) }))
+	t.Cleanup(srv.Close)
+	if l, err = New(Config{Issuer: p.URL, ClientID: "sleeve", ClientSecret: "secret", Origins: []string{srv.URL}, Users: []string{"ines@example.com"}}, db, slog.New(slog.DiscardHandler)); err != nil {
+		t.Fatal(err)
+	}
+	b := newBrowser(t)
+	if code, body := do(t, b, http.MethodGet, srv.URL+StartPath); code != http.StatusInternalServerError || !strings.Contains(body, "remember you") {
+		t.Errorf("sign in: %d %s", code, body)
+	}
+	if code, _ := do(t, b, http.MethodPost, srv.URL+EndPath, "Cookie", "sleeve-session=x"); code != http.StatusInternalServerError {
+		t.Errorf("sign out: %d", code)
+	}
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", http.NoBody)
+	r.Header.Set("Cookie", "sleeve-session=x")
+	if who, err := l.Who(r); err == nil || who != "" {
+		t.Errorf("got %q, %v", who, err)
+	}
+}
+
+func TestTooManyAttempts(t *testing.T) {
+	l := &Login{attempts: map[string]attempt{}}
+	for i := range maxAttempts {
+		if !l.remember(strconv.Itoa(i), attempt{until: time.Now().Add(time.Minute)}) {
+			t.Fatalf("refused attempt %d", i)
+		}
+	}
+	if l.remember("one more", attempt{until: time.Now().Add(time.Minute)}) {
+		t.Error("remembers without a limit")
+	}
+	for s, a := range l.attempts {
+		a.until = time.Now().Add(-time.Second)
+		l.attempts[s] = a
+	}
+	if _, ok := l.take("1"); ok {
+		t.Error("an old attempt still counts")
+	}
+	if !l.remember("later", attempt{until: time.Now().Add(time.Minute)}) || len(l.attempts) != 1 {
+		t.Errorf("old attempts stay: %d", len(l.attempts))
+	}
+}
+
+func TestReturnsToTheAddressInUse(t *testing.T) {
+	l := &Login{cfg: Config{Origins: []string{"https://sleeve.example/", "https://music.example"}}}
+	for host, want := range map[string]string{"music.example": "https://music.example", "sleeve.example": "https://sleeve.example", "evil.example": "https://sleeve.example"} {
+		r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", http.NoBody)
+		r.Host = host
+		if got := l.origin(r); got != want {
+			t.Errorf("%s returns to %s, want %s", host, got, want)
+		}
 	}
 }
