@@ -193,7 +193,10 @@ func (e *Engine) Process(ctx context.Context, d *store.Drop) error {
 	if err := e.setDrop(ctx, d); err != nil {
 		return err
 	}
-	err := e.process(ctx, d)
+	err := e.forgetMissing(ctx)
+	if err == nil {
+		err = e.process(ctx, d)
+	}
 	if ctx.Err() != nil {
 		return ctx.Err() // it continues after the restart
 	}
