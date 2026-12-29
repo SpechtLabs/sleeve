@@ -167,6 +167,36 @@ func (s *Store) ReplaceTracks(ctx context.Context, ts []Track) error {
 	})
 }
 
+// TrackPaths lists where every song of the library should be.
+func (s *Store) TrackPaths(ctx context.Context) ([]string, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT path FROM tracks ORDER BY path`)
+	if err != nil {
+		return nil, fmt.Errorf("read the library: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []string
+	for rows.Next() {
+		var p string
+		if err := rows.Scan(&p); err != nil {
+			return nil, fmt.Errorf("read the library: %w", err)
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+// ForgetTracks removes songs from the database. Their files are gone already.
+func (s *Store) ForgetTracks(ctx context.Context, paths []string) error {
+	return s.tx(ctx, func(tx *sql.Tx) error {
+		for _, p := range paths {
+			if _, err := tx.ExecContext(ctx, `DELETE FROM tracks WHERE path = ?`, p); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
 func (s *Store) changes(ctx context.Context, where string, args ...any) ([]*Change, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT id, state, undone, body FROM changes `+where, args...)
 	if err != nil {

@@ -39,7 +39,7 @@ While reading, sleeve skips everything whose name begins with `.`, `@` or `#`, s
 
 ## After you changed files by hand
 
-sleeve notices neither edits nor deletions. Tell it:
+Songs you delete or move out of the library are forgotten the next time you drop something, so you can delete an album and drop it again to have it sorted from scratch. sleeve doesn't notice edited tags or files you add yourself. Tell it:
 
 ```shell
 docker compose stop sleeve

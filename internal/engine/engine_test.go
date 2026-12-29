@@ -275,6 +275,25 @@ func TestAlbumThenTheSameAgain(t *testing.T) {
 	}
 }
 
+func TestSongsRemovedByHandComeBack(t *testing.T) {
+	b := newBench(t)
+	rip := b.rip("rip", ".flac", 1, 2, 3, 4)
+	b.drop(rip)
+	if err := os.Remove(b.e.LibraryPath(paths(".flac", 2)[0])); err != nil {
+		t.Fatal(err)
+	}
+	if n := b.count(b.drop(rip)); n[store.FileShelved] != 1 || n[store.FileKnown] != 3 {
+		t.Errorf("one song was gone: %v", n)
+	}
+	if err := os.RemoveAll(filepath.Dir(b.e.LibraryPath(paths(".flac", 1)[0]))); err != nil {
+		t.Fatal(err)
+	}
+	if n := b.count(b.drop(rip)); n[store.FileShelved] != songs4 {
+		t.Errorf("the whole album was gone: %v", n)
+	}
+	b.want("library", b.library(), paths(".flac", 1, 2, 3, 4)...)
+}
+
 func TestBetterCopyWinsAndUndoBringsTheOldOneBack(t *testing.T) {
 	b := newBench(t)
 	b.drop(b.rip("mp3", ".mp3", 1, 2, 3, 4))

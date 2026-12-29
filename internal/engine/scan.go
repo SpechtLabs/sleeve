@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"os"
 	"path"
 	"path/filepath"
 	"strings"
@@ -87,6 +88,34 @@ func (e *Engine) FirstScan(ctx context.Context, progress func(done, total int)) 
 		e.Log.InfoContext(ctx, "read the library", slog.Int("songs", n))
 	}
 	return err
+}
+
+// forgetMissing drops songs from the database whose files are gone. Somebody
+// may have moved them away by hand, and a new copy must not be thrown out
+// because of a song that's no longer there.
+func (e *Engine) forgetMissing(ctx context.Context) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if _, err := os.ReadDir(e.cfg.Library); err != nil {
+		return fmt.Errorf("read the library: %w", err) // not mounted, so nothing is known to be gone
+	}
+	paths, err := e.DB.TrackPaths(ctx)
+	if err != nil {
+		return err
+	}
+	var gone []string
+	for _, p := range paths {
+		if _, err := os.Lstat(e.LibraryPath(p)); errors.Is(err, fs.ErrNotExist) {
+			gone = append(gone, p)
+		} else if err != nil {
+			return fmt.Errorf("read the library: %w", err)
+		}
+	}
+	if len(gone) == 0 {
+		return nil
+	}
+	e.Log.InfoContext(ctx, "forgot songs that are no longer in the library", slog.Int("songs", len(gone)))
+	return e.DB.ForgetTracks(ctx, gone)
 }
 
 func (e *Engine) scanOne(ctx context.Context, p string) (store.Track, error) {
