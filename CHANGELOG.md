@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.4](https://github.com/SpechtLabs/sleeve/compare/v0.1.3...v0.1.4) (2026-12-29)
+
+
+### Bug Fixes
+
+* **engine:** forget songs whose files are gone ([#33](https://github.com/SpechtLabs/sleeve/issues/33)) ([efc073d](https://github.com/SpechtLabs/sleeve/commit/efc073dce6885b8da474aafe11cee982774b4cf1))
+* **web:** show the cover inside a single on the Drop page ([#32](https://github.com/SpechtLabs/sleeve/issues/32)) ([1a2a678](https://github.com/SpechtLabs/sleeve/commit/1a2a678f3a8e20062fb2da87d2287ea249f21352))
+
 ## [0.1.3](https://github.com/SpechtLabs/sleeve/compare/v0.1.2...v0.1.3) (2026-12-29)
 
 
