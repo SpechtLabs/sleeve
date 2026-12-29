@@ -6,7 +6,7 @@ import { CountLine, Note, PlayButton, Skeleton, Spine, Steps } from "@/component
 import { send } from "@/lib/client";
 import { countOf, isPaused } from "@/lib/count";
 import { clock, dayName, duration, plural, quality, size, timeOfDay } from "@/lib/format";
-import { foundName, foundWhere } from "@/lib/found";
+import { foundCover, foundName, foundWhere } from "@/lib/found";
 import { type Upload, useLive } from "@/lib/live";
 import type { Drop, Found } from "@/lib/types";
 
@@ -122,7 +122,7 @@ function FoundList({ found, more, drop }: { found: Found[]; more: number; drop: 
             key={`${item.state} ${item.path ?? item.dir ?? item.question}`}
             href={item.question ? `/inbox?case=${item.question}` : undefined}
             seed={seed}
-            cover={item.dir ? `/api/cover?dir=${encodeURIComponent(item.dir)}` : undefined}
+            cover={foundCover(item)}
             who={who}
             what={what}
             sub={foundWhere(item)}
