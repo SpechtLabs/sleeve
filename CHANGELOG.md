@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/SpechtLabs/sleeve/compare/v0.1.0...v0.1.1) (2026-12-29)
+
+
+### Features
+
+* show progress while the library is read for the first time ([#24](https://github.com/SpechtLabs/sleeve/issues/24)) ([72ef9fe](https://github.com/SpechtLabs/sleeve/commit/72ef9fec90ae32ead7458ba195b760d862f638ee))
+
 ## 0.1.0 (2026-12-28)
 
 
