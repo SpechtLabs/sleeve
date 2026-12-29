@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.3](https://github.com/SpechtLabs/sleeve/compare/v0.1.2...v0.1.3) (2026-12-29)
+
+
+### Features
+
+* **web:** show what a dropped file turned out to be ([#29](https://github.com/SpechtLabs/sleeve/issues/29)) ([f8bea82](https://github.com/SpechtLabs/sleeve/commit/f8bea82ec0a74202ca7ee7210c33642c73818014))
+
 ## [0.1.2](https://github.com/SpechtLabs/sleeve/compare/v0.1.1...v0.1.2) (2026-12-29)
 
 
