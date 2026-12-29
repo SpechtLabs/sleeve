@@ -684,6 +684,7 @@ export function changes(): Change[] {
       drop: 0,
       created: ago(60 * 26),
       undone: 0,
+      shared: { waiting: 0, sent: 3, sentAt: ago(12) },
     },
   ];
 }

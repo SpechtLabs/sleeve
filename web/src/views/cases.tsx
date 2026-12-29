@@ -18,7 +18,7 @@ import {
   matrix,
   ruleSentence,
 } from "@/lib/inbox";
-import { useLoad } from "@/lib/live";
+import { useLive, useLoad } from "@/lib/live";
 import type { Answer, AskedFile, Candidate, Compared, Drop, Question } from "@/lib/types";
 
 /** What the keyboard can do in the open case. */
@@ -136,6 +136,18 @@ function Decide({
   );
 }
 
+/** Says before the decision that AcoustID hears about it. */
+function Sharing() {
+  const { state } = useLive();
+  if (!state?.shares) return null;
+  return (
+    <p className="t-small quiet">
+      If AcoustID doesn't know the sound yet, sleeve tells it tomorrow what this is. Undo it before then and nothing is
+      sent.
+    </p>
+  );
+}
+
 // --- the link dialog ---------------------------------------------------------
 
 interface LinkProps {
@@ -218,6 +230,7 @@ function LinkDialog({ question, open, onClose, onRelease, onAnswer }: LinkProps)
               : "The length agrees with your file."}
           </Note>
         )}
+        {(release || recording) && <Sharing />}
         <div className="row">
           <button type="button" className="btn" onClick={onClose}>
             Cancel
@@ -490,6 +503,7 @@ export function EditionCase({ item, drop, keys, onDone }: CaseProps) {
         />
       )}
 
+      {chosen && kind !== "damaged" && <Sharing />}
       <Decide
         busy={busy}
         problem={problem}
@@ -733,6 +747,7 @@ export function SingleCase({ item, drop, keys, onDone }: CaseProps) {
           track this song goes behind its last track.
         </Note>
       )}
+      {chosenHit && !canBonus && <Sharing />}
 
       <Decide
         busy={busy}

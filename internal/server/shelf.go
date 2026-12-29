@@ -113,11 +113,58 @@ func (s *Server) history(w http.ResponseWriter, r *http.Request) {
 		s.problem(w, r, err)
 		return
 	}
-	out := make([]*store.Change, 0, len(cs))
+	var files []int64
 	for _, c := range cs {
-		out = append(out, brief(c))
+		for _, f := range c.Settled {
+			files = append(files, f.ID)
+		}
+	}
+	shares, err := s.engine.DB.SharesOf(r.Context(), files)
+	if err != nil {
+		s.problem(w, r, err)
+		return
+	}
+	out := make([]changeView, 0, len(cs))
+	for _, c := range cs {
+		out = append(out, changeView{Change: brief(c), Shared: sharedBy(c, shares)})
 	}
 	reply(w, out)
+}
+
+type changeView struct {
+	*store.Change
+	Shared *sharedView `json:"shared,omitempty"`
+}
+
+// sharedView counts the matches of a change that go to AcoustID, or went there.
+type sharedView struct {
+	Waiting int   `json:"waiting"`
+	Sent    int   `json:"sent"`
+	Due     int64 `json:"due,omitempty"`    // when the first one goes
+	SentAt  int64 `json:"sentAt,omitempty"` // when the last one went
+}
+
+func sharedBy(c *store.Change, shares map[int64]*store.Share) *sharedView {
+	v := &sharedView{}
+	for _, f := range c.Settled {
+		x := shares[f.ID]
+		if x == nil || c.Kind == engine.KindUndo {
+			continue
+		}
+		switch x.State {
+		case store.ShareWaiting, store.ShareSending:
+			if v.Waiting++; v.Due == 0 || x.Due < v.Due {
+				v.Due = x.Due
+			}
+		case store.ShareSent:
+			v.Sent++
+			v.SentAt = max(v.SentAt, x.Changed)
+		}
+	}
+	if v.Waiting+v.Sent == 0 {
+		return nil
+	}
+	return v
 }
 
 func (s *Server) undo(w http.ResponseWriter, r *http.Request) {

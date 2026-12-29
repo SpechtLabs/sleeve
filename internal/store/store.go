@@ -45,6 +45,10 @@ CREATE TABLE IF NOT EXISTS rules (
 	id INTEGER PRIMARY KEY, pattern TEXT NOT NULL UNIQUE, artist TEXT NOT NULL, uses INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS hidden_gaps (release TEXT PRIMARY KEY) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS sessions (key TEXT PRIMARY KEY, name TEXT NOT NULL, until INTEGER NOT NULL) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS shares (
+	file_id INTEGER PRIMARY KEY REFERENCES files(id), sha256 TEXT NOT NULL, recording TEXT NOT NULL, state TEXT NOT NULL, note TEXT NOT NULL DEFAULT '',
+	due INTEGER NOT NULL, changed INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS shares_state ON shares(state, due);
 `
 
 // checkVersion goes up when the check step learns something new, so old

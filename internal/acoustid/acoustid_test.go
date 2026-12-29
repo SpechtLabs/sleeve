@@ -40,8 +40,7 @@ func TestLookupSendsBothKeys(t *testing.T) {
 	defer s.Close()
 	file := func(n string) *music.File { return &music.File{SHA256: n, Fingerprint: "AQ", Duration: 3} }
 
-	c := New(memory{}, "app", "me")
-	c.url = s.URL
+	c := New(memory{}, "app", "me", WithBase(s.URL+"/"))
 	for range 2 {
 		if hits, err := c.Lookup(t.Context(), file("1")); err != nil || len(hits) != 1 || hits[0].Title != "Zombie" {
 			t.Fatalf("%v: %v", hits, err)
@@ -51,8 +50,7 @@ func TestLookupSendsBothKeys(t *testing.T) {
 		t.Errorf("asked %d times for one song", asked)
 	}
 
-	c, asked = New(memory{}, "app", ""), 0
-	c.url = s.URL
+	c, asked = New(memory{}, "app", "", WithBase(s.URL+"/")), 0
 	for _, n := range []string{"1", "2", "3"} {
 		if _, err := c.Lookup(t.Context(), file(n)); !errors.Is(err, ErrKey) {
 			t.Errorf("without a user key: %v", err)

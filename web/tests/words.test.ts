@@ -1,7 +1,7 @@
 import { expect, test, vi } from "vitest";
 import { errorSentence, request, withParams } from "@/lib/client";
 import { clock, dayName, duration, quality, size } from "@/lib/format";
-import { atticReason, byDay, meta, splitTitle, undoEffect } from "@/lib/history";
+import { atticReason, byDay, meta, sharingLine, splitTitle, undoEffect } from "@/lib/history";
 import type { Change, Track } from "@/lib/types";
 
 test("lengths, sizes and formats read the way the page says them", () => {
@@ -74,6 +74,20 @@ test("history says what undo will do before it does it", () => {
   expect(splitTitle("f_00231")).toEqual({ who: "", what: "f_00231" });
   expect(atticReason("not-music")).toBe("Not music. It came along in a drop and wasn't opened.");
   expect(atticReason("something new")).toBe("something new");
+});
+
+test("history says what AcoustID hears, and until when that can be stopped", () => {
+  const now = 1_800_000_000_000;
+  const waiting = change({ added: [track("flac")], shared: { waiting: 1, sent: 0, due: now / 1000 + 5 * 3600 } });
+  expect(sharingLine(waiting, now)?.text).toBe(
+    "Your match is new there. sleeve sends it in 5 hours, unless you undo this.",
+  );
+  expect(undoEffect(waiting)).toBe("Moves this file to the attic. Nothing goes to AcoustID then.");
+  const sent = change({ added: [track("flac")], shared: { waiting: 0, sent: 3, sentAt: now / 1000 } });
+  expect(sharingLine(sent, now)?.title).toBe("Shared with AcoustID.");
+  expect(sharingLine(sent, now)?.text).toContain("what 3 of these songs are");
+  expect(undoEffect(sent)).toBe("Moves this file to the attic. AcoustID keeps what sleeve already told it.");
+  expect(sharingLine(change({}), now)).toBeUndefined();
 });
 
 test("history groups by day and then by drop, newest first", () => {

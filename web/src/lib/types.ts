@@ -94,6 +94,17 @@ export interface Change {
   undoes?: number;
   created: number;
   undone: number;
+  /** Matches of this change that go to AcoustID, or went there. */
+  shared?: Shared;
+}
+
+export interface Shared {
+  waiting: number;
+  sent: number;
+  /** When the first one goes. */
+  due?: number;
+  /** When the last one went. */
+  sentAt?: number;
 }
 
 export interface State {
@@ -108,6 +119,8 @@ export interface State {
   atticFiles: number;
   atticBytes: number;
   gaps: number;
+  /** Matches made by hand go to AcoustID. */
+  shares?: boolean;
 }
 
 export interface Suggestion {

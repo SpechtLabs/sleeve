@@ -86,7 +86,7 @@ func (e *Engine) finish(ctx context.Context, c *store.Change) error {
 		}
 	}
 	if len(dirs) > 0 {
-		e.Events.Send(Event{Kind: "library"})
+		e.Events.Send(Event{Kind: eventLibrary})
 		if e.Notify != nil {
 			e.Notify.Changed(ctx, dirs)
 		}
@@ -130,6 +130,21 @@ func (e *Engine) toAttic(c *store.Change, from, was, why, title string, size int
 // Undo takes a change back: what it added goes to the attic, and what it
 // replaced returns to the library.
 func (e *Engine) Undo(ctx context.Context, id int64) error {
+	if err := e.undo(ctx, id); err != nil {
+		return err
+	}
+	c, err := e.DB.Change(ctx, id)
+	if err != nil || c == nil {
+		return err
+	}
+	ids := make([]int64, 0, len(c.Settled))
+	for _, s := range c.Settled {
+		ids = append(ids, s.ID)
+	}
+	return e.DB.CancelShares(ctx, ids...)
+}
+
+func (e *Engine) undo(ctx context.Context, id int64) error {
 	c, err := e.DB.Change(ctx, id)
 	if err != nil {
 		return err

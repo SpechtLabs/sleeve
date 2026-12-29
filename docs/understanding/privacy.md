@@ -11,7 +11,7 @@ Your music never leaves the server. sleeve asks three services what it is, and t
 | Service | sleeve sends | Without it |
 | ------- | ------------ | ---------- |
 | [MusicBrainz](https://musicbrainz.org) | Disc layouts, names of artists, albums and songs, and ids | Nothing can be identified. Drops wait until it answers |
-| [AcoustID](https://acoustid.org) | Fingerprints and lengths, with your key | Files with poor tags wait in the inbox |
+| [AcoustID](https://acoustid.org) | Fingerprints and lengths, with your keys. If you [share your matches](../guides/share-matches.md), also which recording you chose | Files with poor tags wait in the inbox |
 | [Cover Art Archive](https://coverartarchive.org) | Ids of releases | Covers come from your files |
 | Your Jellyfin | The folders that changed | Jellyfin finds the music on its next scan |
 
