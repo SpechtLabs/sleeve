@@ -3,7 +3,6 @@ package cli
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -66,7 +65,7 @@ func serve(cmd *cobra.Command, s *settings, listen, version string) error {
 			if ctx.Err() != nil {
 				return // somebody stopped it; the next start continues
 			}
-			failed <- fmt.Errorf("can't read the library, check the folder and its permissions: %w", err)
+			failed <- humane.Wrap(err, "can't read the library", "Check the folder and its permissions.")
 			return
 		}
 		page.Ready(h)
@@ -84,6 +83,10 @@ func serve(cmd *cobra.Command, s *settings, listen, version string) error {
 	bye, stop := context.WithTimeout(context.Background(), goodbye)
 	defer stop()
 	_ = srv.Shutdown(bye) // open event streams end with the process
+	var advised humane.Error
+	if errors.As(err, &advised) {
+		return advised
+	}
 	if err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return humane.Wrap(err, "sleeve stopped", "Look at the message above, then start it again. Interrupted work continues.")
 	}
