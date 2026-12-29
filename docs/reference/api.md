@@ -6,11 +6,11 @@ createTime: 2026/12/28 22:36:10
 permalink: /reference/api/
 ---
 
-Everything is JSON under `/api`, same origin, no login code: Tailscale Serve puts the user into a header. Times are Unix seconds, lengths are seconds, sizes are bytes. An error answers with a status of 400 or more and `{"error": "a sentence for the person"}`. Actions answer `204`. Types: `internal/server/*.go`, `internal/engine/{ask,inbox,events}.go`, `internal/store/{drops,library}.go`, `internal/tags/tags.go`, `internal/music/file.go`; the JSON tags are the truth.
+Everything is JSON under `/api`, same origin, and no login code in the API itself: either sleeve's sign-in set a cookie (`/auth/login`, `/auth/callback`, `/auth/logout`), or Tailscale Serve puts the user into a header. Without a session the API answers `401`. Times are Unix seconds, lengths are seconds, sizes are bytes. An error answers with a status of 400 or more and `{"error": "a sentence for the person"}`. Actions answer `204`. Types: `internal/server/*.go`, `internal/engine/{ask,inbox,events}.go`, `internal/store/{drops,library}.go`, `internal/tags/tags.go`, `internal/music/file.go`; the JSON tags are the truth.
 
 | Request | Meaning |
 |---|---|
-| `GET /api/state` | `{drops: [Drop], last?: Change, version, watched, inbox, songs, atticFiles, atticBytes, gaps}`; the newest 60 drops, newest first |
+| `GET /api/state` | `{drops: [Drop], last?: Change, version, watched, user?, inbox, songs, atticFiles, atticBytes, gaps}`; the newest 60 drops, newest first |
 | `GET /api/events` | Server-sent events, each `data: Event`. Read `/state` (and the open page) again after `drop`, `inbox`, `library`, `gaps`; `step` carries progress and needs no request |
 | `POST /api/drops` `{name, files: [{path, size}]}` | Announces an upload: `{id, have: [path]}`. Skip the paths in `have`; that's how a broken upload resumes |
 | `PUT /api/drops/{id}/file?path=…` | One file as the raw body. Two or three at a time |

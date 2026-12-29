@@ -263,6 +263,8 @@ An error says what happened, what is safe, and what to do. It sits where the pro
 | Disk full | "**The NAS is out of space, so sleeve paused.** Nothing was lost; 3 drops are waiting. The attic holds 2.9 GB you could free." | "Open the attic" |
 | MusicBrainz unreachable | "**MusicBrainz doesn't answer, so identifying is paused.** Checking carries on. sleeve tries again every minute." | none |
 | Not allowed | "**You're signed in as someone sleeve doesn't know.** Ask the owner to add your Tailscale name to the list of allowed users." | none |
+| Session over | "**You're signed out.** The work carries on on the NAS. Sign in again to see it." | Sign in |
+| Signed in, but not allowed | A page of its own: "**sleeve doesn't know you.** You're signed in as NAME. Ask the owner to let you in." | Try again |
 | Shelf move failed midway | "**sleeve was interrupted while swapping two copies and has put things back.** The old copy is on the shelf, the new one is in incoming." | "Try again" |
 
 ## Keyboard

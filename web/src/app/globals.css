@@ -257,6 +257,7 @@
     display: grid;
     gap: var(--s3);
     font-size: 13px;
+    grid-template-columns: minmax(0, 1fr);
   }
   .last {
     border-top: 1px solid var(--rule);
@@ -286,6 +287,18 @@
   .rail-tools {
     display: flex;
     gap: var(--s3);
+  }
+  .who {
+    display: flex;
+    max-width: 100%;
+    min-width: 0;
+    gap: var(--s3);
+    white-space: nowrap;
+  }
+  .who span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   main {
@@ -1023,7 +1036,8 @@
     }
     .rail .nav,
     .rail .last,
-    .rail-tools .keyhint {
+    .rail-tools .keyhint,
+    .who span {
       display: none;
     }
     .rail-foot {

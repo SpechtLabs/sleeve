@@ -44,6 +44,7 @@ CREATE TABLE IF NOT EXISTS attic (
 CREATE TABLE IF NOT EXISTS rules (
 	id INTEGER PRIMARY KEY, pattern TEXT NOT NULL UNIQUE, artist TEXT NOT NULL, uses INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS hidden_gaps (release TEXT PRIMARY KEY) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS sessions (key TEXT PRIMARY KEY, name TEXT NOT NULL, until INTEGER NOT NULL) WITHOUT ROWID;
 `
 
 // checkVersion goes up when the check step learns something new, so old

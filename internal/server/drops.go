@@ -16,15 +16,17 @@ type dropView struct {
 }
 
 type stateView struct {
-	Drops      []dropView    `json:"drops"`
-	Last       *store.Change `json:"last,omitempty"`
-	Version    string        `json:"version"`
-	Watched    string        `json:"watched"`
-	Inbox      int           `json:"inbox"`
-	Songs      int           `json:"songs"`
-	AtticFiles int           `json:"atticFiles"`
-	AtticBytes int64         `json:"atticBytes"`
-	Gaps       int           `json:"gaps"`
+	Drops   []dropView    `json:"drops"`
+	Last    *store.Change `json:"last,omitempty"`
+	Version string        `json:"version"`
+	Watched string        `json:"watched"`
+	// User is who signed in, if sleeve has a sign-in of its own.
+	User       string `json:"user,omitempty"`
+	Inbox      int    `json:"inbox"`
+	Songs      int    `json:"songs"`
+	AtticFiles int    `json:"atticFiles"`
+	AtticBytes int64  `json:"atticBytes"`
+	Gaps       int    `json:"gaps"`
 }
 
 const (
@@ -64,6 +66,12 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	v.Gaps = s.gaps.count(s.engine)
+	if s.cfg.Login != nil {
+		if v.User, err = s.cfg.Login.Who(r); err != nil {
+			s.problem(w, r, err)
+			return
+		}
+	}
 	reply(w, v)
 }
 

@@ -26,6 +26,9 @@ docker compose logs --tail 50 sleeve
 - **On the server**, `curl http://127.0.0.1:8337/healthz` has to print `ok`. If it does, the problem is the proxy in front.
 - **Tailscale Service:** the console has to show the machine as serving. *Some required ports are missing* means that the service lists another port than the machine offers; see [Open it to yourself only](access.md#under-a-name-of-its-own).
 - **"You're signed in as someone sleeve doesn't know"**: the login isn't in `SLEEVE_USERS`. Tagged devices have no login, so sleeve can't let them in.
+- **"sleeve doesn't know you"** after a sign-in: the token has none of the groups in `SLEEVE_OIDC_GROUPS`, and the person isn't in `SLEEVE_USERS`. sleeve's log names who tried.
+- **"The sign-in service doesn't answer"**: the container can't reach `SLEEVE_OIDC_ISSUER`. The log has the reason.
+- **The provider complains about the redirect address**: it has to be `SLEEVE_ORIGINS` plus `/auth/callback`, letter for letter.
 - **The page opens, but every action fails**: `SLEEVE_ORIGINS` doesn't match the address in your browser, or a proxy changes the host name.
 
 ## A drop is paused

@@ -14,6 +14,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/spechtlabs/sleeve/internal/jellyfin"
+	"github.com/spechtlabs/sleeve/internal/login"
 	"github.com/spechtlabs/sleeve/internal/server"
 	"github.com/spechtlabs/sleeve/web"
 )
@@ -37,6 +38,25 @@ func list(name string) []string {
 
 const goodbye = 10 * time.Second
 
+// newLogin returns nothing if no provider is set. One forgotten setting must not
+// leave the page open, so it's all of them or an error.
+func newLogin(sessions login.Sessions, log *slog.Logger) (*login.Login, error) {
+	cfg := login.Config{
+		Issuer: os.Getenv("SLEEVE_OIDC_ISSUER"), ClientID: os.Getenv("SLEEVE_OIDC_CLIENT_ID"), ClientSecret: os.Getenv("SLEEVE_OIDC_CLIENT_SECRET"),
+		Groups: list("SLEEVE_OIDC_GROUPS"), Users: list("SLEEVE_USERS"), Origins: list("SLEEVE_ORIGINS"),
+	}
+	if cfg.Issuer == "" && cfg.ClientID == "" && cfg.ClientSecret == "" && len(cfg.Groups) == 0 {
+		return nil, nil //nolint:nilnil // no sign-in is a valid setup
+	}
+	l, err := login.New(cfg, sessions, log)
+	if err != nil {
+		return nil, humane.Wrap(err, "can't set up the sign-in",
+			"Set $SLEEVE_OIDC_ISSUER, $SLEEVE_OIDC_CLIENT_ID, $SLEEVE_OIDC_CLIENT_SECRET and $SLEEVE_ORIGINS.",
+			"Say who may come in with $SLEEVE_OIDC_GROUPS or $SLEEVE_USERS.")
+	}
+	return l, nil
+}
+
 func serve(cmd *cobra.Command, s *settings, listen, version string) error {
 	log := slog.New(slog.NewTextHandler(cmd.ErrOrStderr(), nil))
 	ctx, cancel := context.WithCancel(cmd.Context())
@@ -52,7 +72,11 @@ func serve(cmd *cobra.Command, s *settings, listen, version string) error {
 	if os.Getenv("SLEEVE_ACOUSTID_KEY") == "" {
 		log.WarnContext(ctx, "no AcoustID key: files without good tags will wait in the inbox. Get a free key and set $SLEEVE_ACOUSTID_KEY")
 	}
-	h, err := server.New(server.Config{Users: list("SLEEVE_USERS"), Origins: list("SLEEVE_ORIGINS"), Version: version}, e, web.NewHandler(), log)
+	signIn, err := newLogin(e.DB, log)
+	if err != nil {
+		return err
+	}
+	h, err := server.New(server.Config{Users: list("SLEEVE_USERS"), Origins: list("SLEEVE_ORIGINS"), Version: version, Login: signIn}, e, web.NewHandler(), log)
 	if err != nil {
 		return humane.Wrap(err, "can't use $SLEEVE_ORIGINS", "Write full addresses, such as https://sleeve.example.ts.net.")
 	}
@@ -72,7 +96,7 @@ func serve(cmd *cobra.Command, s *settings, listen, version string) error {
 		go func() { failed <- e.Run(ctx) }()
 		go func() { failed <- e.Watch(ctx) }()
 		go func() { failed <- e.Backups(ctx, filepath.Join(s.data, "backup")) }()
-		log.InfoContext(ctx, "sleeve is ready", slog.String("address", listen), slog.Int("users", len(list("SLEEVE_USERS"))))
+		log.InfoContext(ctx, "sleeve is ready", slog.String("address", listen), slog.Int("users", len(list("SLEEVE_USERS"))), slog.Bool("sign_in", signIn != nil))
 	}()
 	select {
 	case <-ctx.Done():

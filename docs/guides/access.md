@@ -6,10 +6,12 @@ createTime: 2026/12/28 23:50:00
 permalink: /guides/access/
 ---
 
-sleeve has no login of its own. It can rearrange your music, so put something in front of it that knows who's asking. The container helps: it only listens on `127.0.0.1`.
+sleeve can rearrange your music, so it has to know who's asking. Either it signs people in itself, with an OpenID Connect provider, or it believes a proxy in front of it. The container helps: it only listens on `127.0.0.1`.
 
 ::: danger Don't publish port 8337
-sleeve believes the header that says who you are. Whoever reaches the port directly can write that header.
+Without a [sign-in of its own](#let-sleeve-sign-people-in), sleeve believes the header that says who you are. Whoever reaches the port directly can write that header.
+
+That includes every program on the same machine, and every container with `network_mode: host`. If you don't trust all of them, set up the sign-in.
 :::
 
 ## With Tailscale Serve
@@ -52,6 +54,49 @@ SLEEVE_ORIGINS=https://sleeve.your-tailnet.ts.net
 
 Your tailnet's policy has to allow the connection too.
 
+## Let sleeve sign people in
+
+With an OpenID Connect provider, sleeve checks a signed token instead of a header. [tsidp](https://github.com/tailscale/tsidp) is one for your tailnet: it knows you by your device, so there's no password to type. Any other provider works too, for example Authelia, Authentik or Keycloak.
+
+You still need HTTPS in front of sleeve, as above.
+
+1. Create a client for sleeve at the provider. With tsidp, open `https://idp.your-tailnet.ts.net`. The redirect address is
+
+   ```text
+   https://sleeve.your-tailnet.ts.net/auth/callback
+   ```
+
+2. Put the client into `.env`:
+
+   ```shell
+   SLEEVE_ORIGINS=https://sleeve.your-tailnet.ts.net
+   SLEEVE_OIDC_ISSUER=https://idp.your-tailnet.ts.net
+   SLEEVE_OIDC_CLIENT_ID=…
+   SLEEVE_OIDC_CLIENT_SECRET=…
+   SLEEVE_OIDC_GROUPS=sleeve-users
+   ```
+
+3. Run `docker compose up -d`.
+
+`SLEEVE_OIDC_GROUPS` lets in everybody whose token lists one of these names under `groups`. If your provider has no groups, name the people in `SLEEVE_USERS` instead, by their email address or user name. You need at least one of the two; both together work as well.
+
+tsidp takes groups from your tailnet's policy. This grant puts one into the tokens of `group:family`:
+
+```json
+{
+  "src": ["group:family"],
+  "dst": ["tag:tsidp"],
+  "ip": ["tcp:443"],
+  "app": {
+    "tailscale.com/cap/tsidp": [
+      { "extraClaims": { "groups": ["sleeve-users"] }, "includeInUserInfo": true }
+    ]
+  }
+}
+```
+
+A sign-in lasts 30 days in that browser. If you take somebody out of the group, they stay signed in for that long, unless they can't reach the page any more. While the provider is down, nobody new can sign in; everybody else carries on, and so does the work.
+
 ## With another proxy
 
 Any reverse proxy with a login works, for example Caddy or Traefik with an authentication service.
@@ -70,4 +115,4 @@ Open the address. The bottom left says **Connected. All quiet.** Ask sleeve dire
 curl -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8337/api/state
 ```
 
-With `SLEEVE_USERS` set, that prints `403`.
+With `SLEEVE_USERS` set, that prints `403`. With a sign-in, it prints `401`.

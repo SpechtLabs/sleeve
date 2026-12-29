@@ -31,6 +31,8 @@ interface Live {
   error?: string;
   /** The page can't see sleeve. The work carries on without it. */
   offline: boolean;
+  /** The sign-in ran out while the page was open. */
+  signedOut: boolean;
   steps: ReadonlyMap<number, LiveEvent>;
   rev: Revisions;
   reload: () => void;
@@ -82,6 +84,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>();
   const [error, setError] = useState<string>();
   const [offline, setOffline] = useState(false);
+  const [signedOut, setSignedOut] = useState(false);
   const [steps, setSteps] = useState<ReadonlyMap<number, LiveEvent>>(new Map());
   const [rev, setRev] = useState<Revisions>({ drop: 0, inbox: 0, library: 0, gaps: 0 });
   const [uploads, setUploads] = useState<Upload[]>([]);
@@ -97,8 +100,12 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       (data) => {
         setState(data);
         setError(undefined);
+        setSignedOut(false);
       },
-      (cause) => setError(cause instanceof Error ? cause.message : unreachable),
+      (cause) => {
+        setError(cause instanceof Error ? cause.message : unreachable);
+        setSignedOut(cause instanceof ApiError && cause.status === 401);
+      },
     );
   }, []);
 
@@ -136,6 +143,8 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       };
       source.onerror = () => {
         setOffline(true);
+        // The stream can't say why it broke. This request can.
+        reload();
         // The browser retries by itself unless the server refused outright.
         if (source?.readyState === EventSource.CLOSED && !closed) {
           clearTimeout(timer);
@@ -240,6 +249,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       state,
       error,
       offline,
+      signedOut,
       steps,
       rev,
       reload,
@@ -258,6 +268,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       state,
       error,
       offline,
+      signedOut,
       steps,
       rev,
       reload,
