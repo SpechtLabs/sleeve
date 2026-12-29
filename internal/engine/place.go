@@ -487,7 +487,7 @@ func (e *Engine) aside(c *store.Change, row *store.File, f *music.File, old *sto
 		c.Settled = append(c.Settled, store.Settled{ID: row.ID, State: store.FileKnown, Note: "same", Result: old.Path})
 	} else {
 		rel := e.toAttic(c, f.Disk, row.Path, "worse", nameOf(f), f.Size)
-		c.Settled = append(c.Settled, store.Settled{ID: row.ID, State: store.FileAttic, Note: "worse", Result: rel})
+		c.Settled = append(c.Settled, store.Settled{ID: row.ID, State: store.FileAttic, Note: "worse", Result: rel, Twin: old.Path})
 	}
 	row.State = c.Settled[len(c.Settled)-1].State
 }

@@ -99,7 +99,7 @@ Dropping files works on every page. The page you're on gets an ink outline and t
 
 Purpose: take music in, show what's running, let you leave.
 
-Layout: the sleeve drawing (200 px) left, heading, one sentence, two buttons. Then "Working now", one row per drop: name, when and how much, the step line, the count, one sentence of detail. Then "Finished today" with the same rows minus steps.
+Layout: the sleeve drawing (200 px) left, heading, one sentence, two buttons. Then "Working now", one row per drop: name, when and how much, the step line, the count, one sentence of detail, then what the files turned out to be. Then "Finished today" with the same rows minus steps.
 
 A drop's name is the folder's name, the file's name, or "Recovered pile" style wording when many loose files arrive ("Pile of 214 files" if nothing better is known).
 
@@ -113,7 +113,7 @@ Steps, in order, as the user sees them: Receive, Check, Identify, Tag, Verify, S
 | Busy | As in the prototype. Detail names the album and track in hand: "Now verifying Night Ferry Timetable, track 5 of 12." |
 | Unsure | The orange term appears: "13 waiting for you", linked to the inbox case |
 | Failed step | Red note inside the row, see errors. The affected files are "stopped, safe in incoming" in the count |
-| Done | Row moves to "Finished today". Detail: "Shelved as The Paper Meridians, Low Sun Motel (2006). See the evidence" |
+| Done | Row moves to "Finished today". Right under its name, before the count, stands what it turned out to be: cover, artist, title, and where it is ("Already on your shelf, on Low Sun Motel (2006)"). That holds for music you had already, too. A single song also shows the quality of your copy and a play button. At most 5 songs or albums, then "And 38 more" |
 | Offline | Ink banner across the top, see errors. Rows stay, dimmed to 60%, with "as of 14:32" |
 
 Copy:

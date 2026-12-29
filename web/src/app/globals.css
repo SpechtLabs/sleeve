@@ -482,6 +482,14 @@
     background: var(--well);
     box-shadow: inset -4px 0 0 var(--ink);
   }
+  .found .spine {
+    border-bottom: 0;
+  }
+  .found-meta {
+    display: flex;
+    align-items: center;
+    gap: var(--s3);
+  }
   .ask {
     color: var(--sticker-ink);
     font-weight: 650;
@@ -1178,6 +1186,12 @@
     }
     .spine {
       min-height: 64px;
+    }
+    .found .what {
+      white-space: normal;
+    }
+    .found-meta > span {
+      display: none;
     }
     /* The matrix becomes one candidate at a time. */
     .matrix th.cand:not(.picked),
