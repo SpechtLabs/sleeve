@@ -13,20 +13,18 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
-	"strconv"
 	"strings"
-	"sync"
 	"time"
 	"unicode/utf16"
 
-	"github.com/spechtlabs/sleeve/internal/music"
+	"github.com/spechtlabs/sleeve/internal/polite"
 )
 
 const (
 	defaultBase = "https://musicbrainz.org/ws/2/"
 	interval    = 1100 * time.Millisecond
 	attempts    = 6 // half a minute, then the drop pauses and says so
-	longestWait = 30 * time.Second
+	timeout     = 30 * time.Second
 	pageSize    = 100
 	maxReleases = 300 // of one release group
 	maxAnswer   = 64 << 20
@@ -51,8 +49,7 @@ type Client struct {
 	http      *http.Client
 	base      string
 	userAgent string
-	last      time.Time
-	mu        sync.Mutex
+	line      *polite.Line
 	interval  time.Duration
 	attempts  int
 	offline   bool
@@ -77,10 +74,11 @@ func Offline() Option { return func(c *Client) { c.offline = true } }
 // New returns a client. MusicBrainz asks for a user agent that names the
 // application.
 func New(cache Cache, userAgent string, opts ...Option) *Client {
-	c := &Client{cache: cache, http: &http.Client{Timeout: longestWait}, base: defaultBase, userAgent: userAgent, interval: interval, attempts: attempts}
+	c := &Client{cache: cache, http: &http.Client{Timeout: timeout}, base: defaultBase, userAgent: userAgent, interval: interval, attempts: attempts}
 	for _, o := range opts {
 		o(c)
 	}
+	c.line = polite.New("MusicBrainz", c.interval, c.attempts)
 	return c
 }
 
@@ -161,79 +159,42 @@ func (c *Client) fetch(ctx context.Context, path string, p params) ([]byte, erro
 	for k, v := range p {
 		q.Set(k, fmt.Sprint(v))
 	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	var last error
-	for try := range c.attempts {
-		if err := sleep(ctx, time.Until(c.last.Add(c.interval))); err != nil {
-			return nil, err
-		}
-		c.last = time.Now()
-		body, wait, err := c.once(ctx, c.base+path+"?"+q.Encode())
-		if err == nil {
-			return body, nil
-		}
-		if wait == 0 {
-			return nil, err
-		}
-		if last = err; try == c.attempts-1 {
-			break
-		}
-		if err := sleep(ctx, min(longestWait, wait<<min(try, 5))); err != nil {
-			return nil, err
-		}
-	}
-	return nil, fmt.Errorf("MusicBrainz: %w (%w)", music.ErrUnreachable, last)
+	var body []byte
+	err := c.line.Do(ctx, func() (err error) {
+		body, err = c.once(ctx, c.base+path+"?"+q.Encode())
+		return err
+	})
+	return body, err
 }
 
-// once sends one request. A wait above zero says that trying again is worth it.
-func (c *Client) once(ctx context.Context, address string) ([]byte, time.Duration, error) {
+func (c *Client) once(ctx context.Context, address string) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, http.NoBody)
 	if err != nil {
-		return nil, 0, fmt.Errorf("build request: %w", err)
+		return nil, fmt.Errorf("build request: %w", err)
 	}
 	req.Header.Set("User-Agent", c.userAgent)
 	resp, err := c.http.Do(req)
 	if err != nil {
-		if ctx.Err() != nil {
-			return nil, 0, ctx.Err()
-		}
-		return nil, time.Second, fmt.Errorf("ask MusicBrainz: %w", err)
+		return nil, &polite.BusyError{Err: err}
 	}
 	defer func() { _ = resp.Body.Close() }()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswer))
-	if err != nil {
-		return nil, time.Second, fmt.Errorf("read answer: %w", err)
+	if busy := polite.Refused(resp); busy != nil {
+		return nil, busy
 	}
 	switch {
-	case resp.StatusCode == http.StatusOK:
-		return body, 0, nil
 	case resp.StatusCode == http.StatusNotFound:
-		return nil, 0, nil
-	case resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500:
-		secs, err := strconv.Atoi(resp.Header.Get("Retry-After"))
-		if err != nil || secs < 1 {
-			secs = 1
-		}
-		return nil, time.Duration(secs) * time.Second, fmt.Errorf("MusicBrainz answered %s", resp.Status)
-	default:
-		return nil, 0, fmt.Errorf("MusicBrainz answered %s", resp.Status)
+		return nil, nil
+	case resp.StatusCode != http.StatusOK:
+		return nil, fmt.Errorf("MusicBrainz answered %s", resp.Status)
+	case err != nil:
+		return nil, &polite.BusyError{Err: fmt.Errorf("read answer: %w", err)}
 	}
+	return body, nil
 }
 
-func sleep(ctx context.Context, d time.Duration) error {
-	if d <= 0 {
-		return ctx.Err()
-	}
-	t := time.NewTimer(d)
-	defer t.Stop()
-	select {
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-t.C:
-		return nil
-	}
-}
+// Answers counts the requests that were answered.
+func (c *Client) Answers() int { return c.line.Answers() }
 
 type releaseList struct {
 	Releases     []Release `json:"releases"`

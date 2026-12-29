@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 
 	humane "github.com/sierrasoftworks/humane-errors-go"
 	"github.com/spf13/cobra"
@@ -17,16 +18,21 @@ import (
 	"github.com/spechtlabs/sleeve/internal/store"
 )
 
-// neutralAgent says what kind of program asks, and nothing about who runs it.
-// MusicBrainz would like a contact; whoever runs sleeve can add one with
-// $SLEEVE_USER_AGENT.
-const neutralAgent = "music-library-sorter/1.0 (personal use)"
+// userAgent says which program asks and where to complain about it, as
+// MusicBrainz wants. It says nothing about who runs sleeve.
+func userAgent(version string) string {
+	if version == "" || strings.ContainsAny(version, " ()") {
+		version = "dev"
+	}
+	return "sleeve/" + strings.TrimPrefix(version, "v") + " ( https://github.com/SpechtLabs/sleeve )"
+}
 
 // settings are shared by every command that touches the library.
 type settings struct {
 	library string
 	work    string
 	data    string
+	version string
 	workers int
 	offline bool
 }
@@ -61,7 +67,7 @@ func (s *settings) open(ctx context.Context, log *slog.Logger) (*engine.Engine, 
 	if err != nil {
 		return nil, nil, humane.Wrap(err, "can't open the database", "Check that "+s.data+" is writable and on a local disk.")
 	}
-	agent, key := env("SLEEVE_USER_AGENT", neutralAgent), os.Getenv("SLEEVE_ACOUSTID_KEY")
+	agent, key := env("SLEEVE_USER_AGENT", userAgent(s.version)), os.Getenv("SLEEVE_ACOUSTID_KEY")
 	var opts []musicbrainz.Option
 	if s.offline {
 		key = "" // AcoustID without a key answers from memory
@@ -69,7 +75,7 @@ func (s *settings) open(ctx context.Context, log *slog.Logger) (*engine.Engine, 
 	}
 	e, err := engine.New(
 		engine.Config{Library: s.library, Work: s.work, Workers: s.workers},
-		db, musicbrainz.New(db, agent, opts...), acoustid.New(db, key), cover.New(db, agent, s.offline), log,
+		db, musicbrainz.New(db, agent, opts...), acoustid.New(db, key, os.Getenv("SLEEVE_ACOUSTID_USER_KEY")), cover.New(db, agent, s.offline), log,
 	)
 	if err != nil {
 		_ = db.Close()

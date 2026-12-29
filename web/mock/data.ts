@@ -460,7 +460,8 @@ export function drops(): Drop[] {
       name: "Tide Tables EP",
       origin: "browser",
       state: "waiting",
-      message: "MusicBrainz is overloaded or can't be reached. sleeve tries again every minute; other drops go on.",
+      message:
+        "MusicBrainz is overloaded or can't be reached. sleeve tries again by itself, less often the longer it takes; other drops go on.",
       bytes: 96_000_000,
       others: {},
       created: ago(8),

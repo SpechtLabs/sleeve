@@ -5,6 +5,7 @@ package cover
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"image"
 	"image/jpeg"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"github.com/spechtlabs/sleeve/internal/music"
+	"github.com/spechtlabs/sleeve/internal/polite"
 	"golang.org/x/image/draw"
 	_ "golang.org/x/image/webp" // and some are WebP
 )
@@ -26,6 +28,7 @@ const (
 	maxPixels = 100_000_000
 	quality   = 92
 	attempts  = 5
+	interval  = time.Second // there's no limit, but no hurry either
 	maxBytes  = 64 << 20
 )
 
@@ -39,6 +42,7 @@ type Cache interface {
 type Client struct {
 	cache     Cache
 	http      *http.Client
+	line      *polite.Line
 	base      string
 	userAgent string
 	offline   bool
@@ -47,7 +51,7 @@ type Client struct {
 // New returns a client. An offline client only knows the covers it fetched
 // before.
 func New(cache Cache, userAgent string, offline bool) *Client {
-	return &Client{cache: cache, http: &http.Client{Timeout: time.Minute}, base: defaultBase, userAgent: userAgent, offline: offline}
+	return &Client{cache: cache, http: &http.Client{Timeout: time.Minute}, base: defaultBase, userAgent: userAgent, offline: offline, line: polite.New("the Cover Art Archive", interval, attempts)}
 }
 
 // Release returns the cover of a release, or else of its release group, as
@@ -76,44 +80,50 @@ func (c *Client) get(ctx context.Context, path string) ([]byte, error) {
 	if c.offline {
 		return nil, nil
 	}
-	var last error
-	for try := range attempts {
-		img, again, err := c.once(ctx, c.base+path)
-		if err == nil {
-			return img, c.cache.SaveAnswer(ctx, key, img)
-		}
-		if last = err; !again {
-			break
-		}
-		select {
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		case <-time.After(time.Second << try):
-		}
+	var img []byte
+	err := c.line.Do(ctx, func() (err error) {
+		img, err = c.once(ctx, c.base+path)
+		return err
+	})
+	if err != nil && ctx.Err() == nil && !errors.Is(err, music.ErrUnreachable) {
+		err = fmt.Errorf("the Cover Art Archive: %w (%w)", music.ErrUnreachable, err)
 	}
-	return nil, fmt.Errorf("the Cover Art Archive: %w (%w)", music.ErrUnreachable, last)
+	if err != nil {
+		return nil, err
+	}
+	return img, c.cache.SaveAnswer(ctx, key, img)
 }
 
-func (c *Client) once(ctx context.Context, url string) (img []byte, again bool, err error) {
+func (c *Client) once(ctx context.Context, url string) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, http.NoBody)
 	if err != nil {
-		return nil, false, err
+		return nil, err
 	}
 	req.Header.Set("User-Agent", c.userAgent)
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return nil, ctx.Err() == nil, err
+		return nil, &polite.BusyError{Err: err}
 	}
 	defer func() { _ = resp.Body.Close() }()
-	switch {
-	case resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusBadRequest:
-		return nil, false, nil
-	case resp.StatusCode != http.StatusOK:
-		return nil, resp.StatusCode >= 500 || resp.StatusCode == http.StatusTooManyRequests, fmt.Errorf("the Cover Art Archive answered %s", resp.Status)
+	if busy := polite.Refused(resp); busy != nil {
+		return nil, busy
 	}
-	img, err = io.ReadAll(io.LimitReader(resp.Body, maxBytes))
-	return img, true, err
+	switch resp.StatusCode {
+	case http.StatusNotFound, http.StatusBadRequest:
+		return nil, nil
+	case http.StatusOK:
+	default:
+		return nil, fmt.Errorf("the Cover Art Archive answered %s", resp.Status)
+	}
+	img, err := io.ReadAll(io.LimitReader(resp.Body, maxBytes))
+	if err != nil {
+		return nil, &polite.BusyError{Err: fmt.Errorf("read the picture: %w", err)}
+	}
+	return img, nil
 }
+
+// Answers counts the requests that were answered.
+func (c *Client) Answers() int { return c.line.Answers() }
 
 // Size returns the longer side of an image, or 0 if it isn't one.
 func Size(img []byte) int {

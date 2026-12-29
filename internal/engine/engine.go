@@ -49,6 +49,7 @@ type Engine struct {
 	// beforeMove lets a test cut the power between two renames.
 	beforeMove func(n int)
 	wake       chan struct{}
+	paused     map[int64]pause // by drop; only the queue uses it
 	cfg        Config
 	mu         sync.Mutex // guards the library
 }
@@ -62,7 +63,7 @@ const (
 
 // New prepares the folders and proves that renames between them work.
 func New(cfg Config, db *store.Store, mb *musicbrainz.Client, ac *acoustid.Client, covers *cover.Client, log *slog.Logger) (*Engine, error) {
-	e := &Engine{DB: db, MB: mb, AcoustID: ac, Covers: covers, Log: log, Events: NewHub(), wake: make(chan struct{}, 1), cfg: cfg}
+	e := &Engine{DB: db, MB: mb, AcoustID: ac, Covers: covers, Log: log, Events: NewHub(), wake: make(chan struct{}, 1), cfg: cfg, paused: map[int64]pause{}}
 	for _, d := range []string{cfg.Library, e.incoming(), e.work(), e.attic(), e.WatchedDir()} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			return nil, fmt.Errorf("create folder: %w", err)
@@ -172,19 +173,46 @@ func (e *Engine) Interrupted(ctx context.Context) ([]*store.Drop, error) {
 }
 
 // Pending processes every waiting drop, including those that a restart
-// interrupted.
+// interrupted. It skips drops whose break isn't over.
 func (e *Engine) Pending(ctx context.Context) error {
 	ds, err := e.Interrupted(ctx)
 	if err != nil {
 		return err
 	}
 	for _, d := range ds {
+		if time.Now().Before(e.paused[d.ID].until) {
+			continue
+		}
 		if err := e.Process(ctx, d); err != nil {
 			return err
 		}
 	}
 	return nil
 }
+
+// pauses are the breaks between two tries of a drop. An overloaded service
+// recovers sooner if it's asked less.
+var pauses = []time.Duration{time.Minute, 2 * time.Minute, 5 * time.Minute, 15 * time.Minute}
+
+type pause struct {
+	until time.Time
+	n     int
+}
+
+// pause decides when to try a drop again. The breaks grow while nothing gets
+// through at all, and start over once something does.
+func (e *Engine) pause(d *store.Drop, progress bool) time.Duration {
+	n := e.paused[d.ID].n
+	if progress {
+		n = 0
+	}
+	wait := pauses[min(n, len(pauses)-1)]
+	e.paused[d.ID] = pause{until: time.Now().Add(wait), n: n + 1}
+	return wait
+}
+
+// answers counts what the services answered so far.
+func (e *Engine) answers() int { return e.MB.Answers() + e.AcoustID.Answers() + e.Covers.Answers() }
 
 // Process runs one drop. A problem with the drop itself ends up in its state,
 // not in the returned error.
@@ -193,6 +221,7 @@ func (e *Engine) Process(ctx context.Context, d *store.Drop) error {
 	if err := e.setDrop(ctx, d); err != nil {
 		return err
 	}
+	before := e.answers()
 	err := e.forgetMissing(ctx)
 	if err == nil {
 		err = e.process(ctx, d)
@@ -200,11 +229,13 @@ func (e *Engine) Process(ctx context.Context, d *store.Drop) error {
 	if ctx.Err() != nil {
 		return ctx.Err() // it continues after the restart
 	}
-	if errors.Is(err, music.ErrUnreachable) {
-		e.Log.WarnContext(ctx, "drop is paused", slog.Int64("drop", d.ID), slog.Any("error", err))
+	if errors.Is(err, music.ErrUnreachable) || errors.Is(err, acoustid.ErrKey) {
+		wait := e.pause(d, e.answers() > before)
+		e.Log.WarnContext(ctx, "drop is paused", slog.Int64("drop", d.ID), slog.Duration("next_try_in", wait), slog.Any("error", err))
 		d.State, d.Message = store.DropWaiting, pausedMessage(err)
 		return e.setDrop(ctx, d)
 	}
+	delete(e.paused, d.ID)
 	d.State, d.Finished = store.DropDone, time.Now().Unix()
 	if err != nil {
 		e.Log.ErrorContext(ctx, "drop failed", slog.Int64("drop", d.ID), slog.Any("error", err))
@@ -262,6 +293,9 @@ func (e *Engine) step(d *store.Drop, step string, done, total int) {
 
 // pausedMessage names the service that doesn't answer.
 func pausedMessage(err error) string {
+	if errors.Is(err, acoustid.ErrKey) {
+		return "AcoustID doesn't accept sleeve's keys. Since 2027 it needs your personal key too: copy it from acoustid.org/api-key, set SLEEVE_ACOUSTID_USER_KEY and recreate the container. Your files are safe."
+	}
 	who := "A service on the internet"
 	for _, name := range []string{"MusicBrainz", "AcoustID", "Cover Art Archive"} {
 		if strings.Contains(err.Error(), name) {
@@ -269,5 +303,5 @@ func pausedMessage(err error) string {
 			break
 		}
 	}
-	return who + " is overloaded or can't be reached. sleeve tries again every minute; other drops go on."
+	return who + " is overloaded or can't be reached. sleeve tries again by itself, less often the longer it takes; other drops go on."
 }

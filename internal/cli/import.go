@@ -15,8 +15,8 @@ import (
 	"github.com/spechtlabs/sleeve/internal/store"
 )
 
-func newImportCommand() *cobra.Command {
-	s := &settings{}
+func newImportCommand(version string) *cobra.Command {
+	s := &settings{version: version}
 	cmd := &cobra.Command{
 		Use:   "import [folder or file]...",
 		Short: "Sort music into the library",
@@ -117,8 +117,8 @@ func report(cmd *cobra.Command, e *engine.Engine, d *store.Drop) error {
 	return err
 }
 
-func newScanCommand() *cobra.Command {
-	s := &settings{}
+func newScanCommand(version string) *cobra.Command {
+	s := &settings{version: version}
 	cmd := &cobra.Command{
 		Use:   "scan",
 		Short: "Read the library again",

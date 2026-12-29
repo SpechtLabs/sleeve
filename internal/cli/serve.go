@@ -20,7 +20,7 @@ import (
 )
 
 func newServeCommand(version string) *cobra.Command {
-	s, listen := &settings{}, ""
+	s, listen := &settings{version: version}, ""
 	cmd := &cobra.Command{
 		Use:   "serve",
 		Short: "Run the web page and work on drops",
@@ -71,6 +71,8 @@ func serve(cmd *cobra.Command, s *settings, listen, version string) error {
 	}
 	if os.Getenv("SLEEVE_ACOUSTID_KEY") == "" {
 		log.WarnContext(ctx, "no AcoustID key: files without good tags will wait in the inbox. Get a free key and set $SLEEVE_ACOUSTID_KEY")
+	} else if os.Getenv("SLEEVE_ACOUSTID_USER_KEY") == "" {
+		log.WarnContext(ctx, "no AcoustID user key: from 2027 on, AcoustID refuses lookups without one. Copy yours from https://acoustid.org/api-key and set $SLEEVE_ACOUSTID_USER_KEY")
 	}
 	signIn, err := newLogin(e.DB, log)
 	if err != nil {

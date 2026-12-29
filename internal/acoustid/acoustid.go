@@ -4,16 +4,19 @@ package acoustid
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
-	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/spechtlabs/sleeve/internal/music"
+	"github.com/spechtlabs/sleeve/internal/polite"
 )
 
 const (
@@ -22,7 +25,15 @@ const (
 	attempts   = 6                      // then the drop pauses and says so
 	maxAnswer  = 8 << 20
 	codeBusy   = 14
+	keyBreak   = 10 * time.Minute
 )
+
+// codesKey are the answers to a wrong application key, a wrong user key, and
+// a missing user key.
+var codesKey = []int{4, 6, 21}
+
+// ErrKey means that AcoustID wants another key.
+var ErrKey = errors.New("AcoustID doesn't accept the keys")
 
 // Hit is a recording that sounds like the file.
 type Hit struct {
@@ -45,14 +56,20 @@ type Client struct {
 	http    *http.Client
 	key     string
 	url     string
-	last    time.Time
-	mu      sync.Mutex
+	refused atomic.Int64 // when the keys were refused last
+	line    *polite.Line
+	user    string
 	offline bool
 }
 
-// New returns a client. Without a key it answers from the cache only.
-func New(cache Cache, key string) *Client {
-	return &Client{cache: cache, http: &http.Client{Timeout: 20 * time.Second}, key: key, url: defaultURL, offline: key == ""}
+// New returns a client. key belongs to the application and user to the person
+// who runs it; from 2027 on, AcoustID wants both. Without an application key
+// the client answers from the cache only.
+func New(cache Cache, key, user string) *Client {
+	return &Client{
+		cache: cache, http: &http.Client{Timeout: 20 * time.Second}, key: key, user: user, url: defaultURL, offline: key == "",
+		line: polite.New("AcoustID", interval, attempts),
+	}
 }
 
 // CacheKey names the stored answer for a file.
@@ -111,34 +128,29 @@ type answer struct {
 }
 
 func (c *Client) fetch(ctx context.Context, f *music.File) ([]Hit, error) {
+	if time.Since(time.Unix(c.refused.Load(), 0)) < keyBreak {
+		return nil, ErrKey // the same keys would only be refused again
+	}
 	form := url.Values{
-		"client": {c.key}, "format": {"json"}, "meta": {"recordings"},
+		"format": {"json"}, "meta": {"recordings"},
 		"fingerprint": {f.Fingerprint}, "duration": {strconv.Itoa(int(f.Duration))},
 	}.Encode()
-	var last error
-	for try := range attempts {
-		if err := c.turn(ctx); err != nil {
-			return nil, err
-		}
-		a, err := c.once(ctx, form)
-		if err == nil && a.Status == "ok" {
-			return a.hits(), nil
-		}
-		if err == nil {
-			err = fmt.Errorf("AcoustID: %s", a.Error.Message)
-			if a.Error.Code != codeBusy {
-				return nil, err
-			}
-		}
-		if last = err; try == attempts-1 {
-			break
-		}
-		if err := wait(ctx, min(20*time.Second, 1500*time.Millisecond<<try)); err != nil {
-			return nil, err
-		}
+	var a *answer
+	err := c.line.Do(ctx, func() (err error) {
+		a, err = c.once(ctx, form)
+		return err
+	})
+	if errors.Is(err, ErrKey) {
+		c.refused.Store(time.Now().Unix())
 	}
-	return nil, fmt.Errorf("AcoustID: %w (%w)", music.ErrUnreachable, last)
+	if err != nil {
+		return nil, err
+	}
+	return a.hits(), nil
 }
+
+// Answers counts the requests that were answered.
+func (c *Client) Answers() int { return c.line.Answers() }
 
 func (a *answer) hits() []Hit {
 	hits := []Hit{}
@@ -154,45 +166,38 @@ func (a *answer) hits() []Hit {
 	return hits
 }
 
-// turn waits until the next request is allowed.
-func (c *Client) turn(ctx context.Context) error {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if err := wait(ctx, time.Until(c.last.Add(interval))); err != nil {
-		return err
-	}
-	c.last = time.Now()
-	return nil
-}
-
 func (c *Client) once(ctx context.Context, form string) (*answer, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.url, strings.NewReader(form))
 	if err != nil {
 		return nil, fmt.Errorf("build request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	// In headers, because addresses and forms end up in logs.
+	req.Header.Set("Acoustid-App-Key", c.key)
+	if c.user != "" {
+		req.Header.Set("Acoustid-User-Key", c.user)
+	}
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("ask AcoustID: %w", err)
+		return nil, &polite.BusyError{Err: err}
 	}
 	defer func() { _ = resp.Body.Close() }()
 	var a answer
-	if err := json.NewDecoder(io.LimitReader(resp.Body, maxAnswer)).Decode(&a); err != nil {
-		return nil, fmt.Errorf("AcoustID answered %s: %w", resp.Status, err)
+	err = json.NewDecoder(io.LimitReader(resp.Body, maxAnswer)).Decode(&a)
+	switch {
+	case err == nil && a.Status == "ok":
+		return &a, nil
+	case err == nil && slices.Contains(codesKey, a.Error.Code):
+		return nil, fmt.Errorf("%w (%s)", ErrKey, a.Error.Message)
 	}
-	return &a, nil
-}
-
-func wait(ctx context.Context, d time.Duration) error {
-	if d <= 0 {
-		return ctx.Err()
+	if busy := polite.Refused(resp); busy != nil {
+		return nil, busy
 	}
-	t := time.NewTimer(d)
-	defer t.Stop()
-	select {
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-t.C:
-		return nil
+	if err != nil {
+		return nil, &polite.BusyError{Err: fmt.Errorf("it answered %s: %w", resp.Status, err)}
 	}
+	if err = fmt.Errorf("AcoustID: %s", a.Error.Message); a.Error.Code == codeBusy {
+		return nil, &polite.BusyError{Err: err}
+	}
+	return nil, err
 }

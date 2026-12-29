@@ -15,13 +15,15 @@ Your music never leaves the server. sleeve asks three services what it is, and t
 | [Cover Art Archive](https://coverartarchive.org) | Ids of releases | Covers come from your files |
 | Your Jellyfin | The folders that changed | Jellyfin finds the music on its next scan |
 
+MusicBrainz and the Cover Art Archive also learn that sleeve is asking, and which version. AcoustID gets your personal key, so it can tell your lookups from other people's.
+
 File names and folders aren't sent as such, but if a file has no tags, words from its name can become part of a search.
 
 sleeve has no telemetry and doesn't look for updates.
 
 ## Being a good guest
 
-These services are free and run by volunteers. sleeve sends at most one request per second to MusicBrainz, stays below AcoustID's limit of three, and remembers every answer, so the same question is never asked twice. If a service is overloaded, the drop pauses instead of pushing.
+These services are free and run by volunteers. sleeve sends at most one request per second to MusicBrainz and the Cover Art Archive, stays below AcoustID's limit of three, and remembers every answer, so the same question is never asked twice. If a service is overloaded, the drop pauses instead of pushing, and the breaks grow from one minute to fifteen.
 
 If you use sleeve a lot, consider [supporting MusicBrainz](https://metabrainz.org/donate).
 

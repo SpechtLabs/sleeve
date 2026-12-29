@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/spechtlabs/sleeve/internal/acoustid"
 	"github.com/spechtlabs/sleeve/internal/audio"
@@ -118,7 +119,7 @@ func (b *bench) start(mb string) {
 	}
 	b.Cleanup(func() { _ = db.Close() })
 	b.e, err = New(Config{Library: filepath.Join(b.root, "Music"), Work: filepath.Join(b.root, ".sleeve"), Workers: 4}, db,
-		musicbrainz.New(db, "sleeve-test", musicbrainz.WithBase(mb), musicbrainz.WithInterval(0)), acoustid.New(db, ""), cover.New(db, "sleeve-test", true),
+		musicbrainz.New(db, "sleeve-test", musicbrainz.WithBase(mb), musicbrainz.WithInterval(0)), acoustid.New(db, "", ""), cover.New(db, "sleeve-test", true),
 		slog.New(slog.DiscardHandler))
 	if err != nil {
 		b.Fatal(err)
@@ -584,6 +585,11 @@ func TestPausesWhileMusicBrainzIsDown(t *testing.T) {
 	if err := b.e.Pending(t.Context()); err != nil {
 		t.Fatal(err)
 	}
+	b.want("library before the break is over", b.library())
+	b.e.paused[d.ID] = pause{}
+	if err := b.e.Pending(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 	b.want("library", b.library(), paths(".flac", 1, 2, 3, 4)...)
 	b.e.MB = musicbrainz.New(emptyCache{}, "sleeve-test", musicbrainz.WithBase(busy.URL+"/"), musicbrainz.WithInterval(0), musicbrainz.WithAttempts(1))
 	if _, _, err := b.e.Gaps(t.Context()); !errors.Is(err, music.ErrUnreachable) {
@@ -592,6 +598,21 @@ func TestPausesWhileMusicBrainzIsDown(t *testing.T) {
 	b.e.MB = musicbrainz.New(emptyCache{}, "sleeve-test", musicbrainz.Offline())
 	if gaps, unchecked, err := b.e.Gaps(t.Context()); err != nil || len(gaps) != 0 || unchecked != 1 {
 		t.Errorf("gaps without a track list: %v, %d unchecked, %v", gaps, unchecked, err)
+	}
+}
+
+func TestPausesGrowWithoutProgress(t *testing.T) {
+	e, d := &Engine{paused: map[int64]pause{}}, &store.Drop{ID: 7}
+	for i, c := range []struct {
+		progress bool
+		want     time.Duration
+	}{
+		{false, time.Minute}, {false, 2 * time.Minute}, {false, 5 * time.Minute}, {false, 15 * time.Minute}, {false, 15 * time.Minute},
+		{true, time.Minute}, {false, 2 * time.Minute},
+	} {
+		if got := e.pause(d, c.progress); got != c.want {
+			t.Errorf("pause %d: %s instead of %s", i+1, got, c.want)
+		}
 	}
 }
 

@@ -40,7 +40,7 @@ It never guesses: whatever isn't certain waits for you in the inbox.`,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
-	cmd.AddCommand(newVersionCommand(*o), newImportCommand(), newScanCommand(), newServeCommand(o.version))
+	cmd.AddCommand(newVersionCommand(*o), newImportCommand(o.version), newScanCommand(o.version), newServeCommand(o.version))
 	return cmd
 }
 

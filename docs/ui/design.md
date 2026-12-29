@@ -261,7 +261,7 @@ An error says what happened, what is safe, and what to do. It sits where the pro
 | Damaged file | "**1 file is damaged.** Borrowed Coat (acoustic).mp3 has a 2 MB hole at 1:12. It's in the attic and on your gaps list; the rest of the drop went through." | "Show it in the attic" |
 | Nothing was audio | "**Nothing in that drop was audio.** sleeve counted 9 files (pictures, a PDF) and opened none of them. Nothing was kept." | none |
 | Disk full | "**The NAS is out of space, so sleeve paused.** Nothing was lost; 3 drops are waiting. The attic holds 2.9 GB you could free." | "Open the attic" |
-| MusicBrainz unreachable | "**MusicBrainz doesn't answer, so identifying is paused.** Checking carries on. sleeve tries again every minute." | none |
+| MusicBrainz unreachable | "**MusicBrainz doesn't answer, so identifying is paused.** Checking carries on. sleeve tries again by itself, less often the longer it takes." | none |
 | Not allowed | "**You're signed in as someone sleeve doesn't know.** Ask the owner to add your Tailscale name to the list of allowed users." | none |
 | Session over | "**You're signed out.** The work carries on on the NAS. Sign in again to see it." | Sign in |
 | Signed in, but not allowed | A page of its own: "**sleeve doesn't know you.** You're signed in as NAME. Ask the owner to let you in." | Try again |

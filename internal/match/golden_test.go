@@ -75,7 +75,7 @@ func TestArchive(t *testing.T) {
 	t.Logf("checked %d files in %s", len(files), time.Since(start).Round(time.Second))
 
 	start = time.Now()
-	ac := acoustid.New(db, "")
+	ac := acoustid.New(db, "", "")
 	m := &match.Matcher{MB: musicbrainz.New(db, "sleeve-test", musicbrainz.Offline()), Hits: map[string][]acoustid.Hit{}}
 	for _, f := range files {
 		hits, err := ac.Lookup(ctx, f)
