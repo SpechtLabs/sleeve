@@ -77,12 +77,12 @@ func (e *Engine) Scan(ctx context.Context, progress func(done, total int)) (int,
 
 // FirstScan reads the library if the database is empty, which happens on the
 // first start and after the database was lost.
-func (e *Engine) FirstScan(ctx context.Context) error {
+func (e *Engine) FirstScan(ctx context.Context, progress func(done, total int)) error {
 	n, err := e.DB.Songs(ctx)
 	if err != nil || n > 0 {
 		return err
 	}
-	n, err = e.Scan(ctx, func(int, int) {})
+	n, err = e.Scan(ctx, progress)
 	if n > 0 {
 		e.Log.InfoContext(ctx, "read the library", slog.Int("songs", n))
 	}

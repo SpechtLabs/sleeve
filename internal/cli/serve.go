@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -52,20 +53,28 @@ func serve(cmd *cobra.Command, s *settings, listen, version string) error {
 	if os.Getenv("SLEEVE_ACOUSTID_KEY") == "" {
 		log.WarnContext(ctx, "no AcoustID key: files without good tags will wait in the inbox. Get a free key and set $SLEEVE_ACOUSTID_KEY")
 	}
-	if err := e.FirstScan(ctx); err != nil {
-		return humane.Wrap(err, "can't read the library", "Check the folder and its permissions.")
-	}
 	h, err := server.New(server.Config{Users: list("SLEEVE_USERS"), Origins: list("SLEEVE_ORIGINS"), Version: version}, e, web.NewHandler(), log)
 	if err != nil {
 		return humane.Wrap(err, "can't use $SLEEVE_ORIGINS", "Write full addresses, such as https://sleeve.example.ts.net.")
 	}
-	srv := &http.Server{Addr: listen, Handler: h, ReadHeaderTimeout: goodbye, BaseContext: nil}
-	failed := make(chan error, 4)
-	go func() { failed <- e.Run(ctx) }()
-	go func() { failed <- e.Watch(ctx) }()
-	go func() { failed <- e.Backups(ctx, filepath.Join(s.data, "backup")) }()
+	page := &server.Waiting{}
+	srv := &http.Server{Addr: listen, Handler: page, ReadHeaderTimeout: goodbye, BaseContext: nil}
+	failed := make(chan error, 5)
 	go func() { failed <- srv.ListenAndServe() }()
-	log.InfoContext(ctx, "sleeve is ready", slog.String("address", listen), slog.Int("users", len(list("SLEEVE_USERS"))))
+	go func() {
+		if err := e.FirstScan(ctx, page.Progress); err != nil {
+			if ctx.Err() != nil {
+				return // somebody stopped it; the next start continues
+			}
+			failed <- fmt.Errorf("can't read the library, check the folder and its permissions: %w", err)
+			return
+		}
+		page.Ready(h)
+		go func() { failed <- e.Run(ctx) }()
+		go func() { failed <- e.Watch(ctx) }()
+		go func() { failed <- e.Backups(ctx, filepath.Join(s.data, "backup")) }()
+		log.InfoContext(ctx, "sleeve is ready", slog.String("address", listen), slog.Int("users", len(list("SLEEVE_USERS"))))
+	}()
 	select {
 	case <-ctx.Done():
 		err = nil

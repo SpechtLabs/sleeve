@@ -19,7 +19,7 @@ docker compose logs --tail 50 sleeve
 | `can't use the folders` | The library and `.sleeve` have to be writable and on one mount. Mount their common parent, not the two folders. For `permission denied`, compare `SLEEVE_UID` with the owner that `ls -ln` shows |
 | `can't open the database` | `data` has to belong to `SLEEVE_UID` and lie on a local disk |
 | `can't use $SLEEVE_ORIGINS` | Write the full address with `https://` |
-| Nothing after the AcoustID line | It's reading your library for the first time. That [takes hours](existing-library.md) if it's large |
+| Nothing after the AcoustID line | It's reading your library for the first time. Open the page to see [how far it is](existing-library.md) |
 
 ## The page doesn't open
 
