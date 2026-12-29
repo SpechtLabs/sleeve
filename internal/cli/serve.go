@@ -83,8 +83,7 @@ func serve(cmd *cobra.Command, s *settings, listen, version string) error {
 	bye, stop := context.WithTimeout(context.Background(), goodbye)
 	defer stop()
 	_ = srv.Shutdown(bye) // open event streams end with the process
-	var advised humane.Error
-	if errors.As(err, &advised) {
+	if advised, ok := errors.AsType[humane.Error](err); ok {
 		return advised
 	}
 	if err != nil && !errors.Is(err, http.ErrServerClosed) {
