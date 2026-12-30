@@ -15,6 +15,7 @@ const kindWords: Record<Change["kind"], string> = {
   restored: "Put back from the attic.",
   undo: "Taken back by you.",
   edited: "Changed by you.",
+  ids: "Got a permanent ID.",
 };
 
 /** The one line under a spine: the first piece of evidence, or what kind of change it was. */

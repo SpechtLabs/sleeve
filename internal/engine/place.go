@@ -329,6 +329,11 @@ func (e *Engine) shelve(ctx context.Context, c *store.Change, items []*item, old
 	for _, it := range items {
 		files = append(files, it.file)
 	}
+	for _, it := range items {
+		if it.set.Identity() == "" {
+			it.set.ID = newID()
+		}
+	}
 	first := items[0].set
 	album := first.Track > 0
 	genre := commonGenre(files)
@@ -417,6 +422,10 @@ func (e *Engine) replace(ctx context.Context, d *store.Drop, old []*store.Track,
 	label := labelOf(old[0], r)
 	for _, it := range items {
 		it.set = e.spell(ctx, library.AlbumTags(r, it.fit, label))
+	}
+	pairs, _, _ := compareAlbum(items, old)
+	for _, p := range pairs {
+		p.it.set.Keep(p.old.Tags.Identity())
 	}
 	return e.shelve(ctx, c, items, old)
 }

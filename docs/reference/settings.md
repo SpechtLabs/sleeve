@@ -61,6 +61,10 @@ How sleeve introduces itself to MusicBrainz and the Cover Art Archive. MusicBrai
 
 Address of Jellyfin, an API key, and the library as Jellyfin sees it. In `compose.yaml` they default to `http://host.docker.internal:8096`, nothing, and `/data/media/Music`. Without a key, sleeve doesn't contact Jellyfin.
 
+### `SLEEVE_SONG_IDS`
+
+`true` gives every song that has no MusicBrainz track number a permanent ID at the next start, in the tag `SLEEVE_ID`. It's off by default, because it changes files you already have. [Connect Navidrome](../guides/navidrome.md) says what it's for.
+
 ## Folders
 
 The image sets these. You only need them when you run the binary yourself.

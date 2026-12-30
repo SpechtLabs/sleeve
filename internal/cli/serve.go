@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -69,6 +70,12 @@ func serve(cmd *cobra.Command, s *settings, listen, version string) error {
 	if u, k := os.Getenv("SLEEVE_JELLYFIN_URL"), os.Getenv("SLEEVE_JELLYFIN_KEY"); u != "" && k != "" {
 		e.Notify = jellyfin.New(u, k, env("SLEEVE_JELLYFIN_PATH", s.library), log)
 	}
+	giveIDs := false
+	if v := os.Getenv("SLEEVE_SONG_IDS"); v != "" {
+		if giveIDs, err = strconv.ParseBool(v); err != nil {
+			return humane.New("$SLEEVE_SONG_IDS is neither true nor false", "Set it to true to give every song a permanent ID, or leave it out.")
+		}
+	}
 	if os.Getenv("SLEEVE_ACOUSTID_KEY") == "" {
 		log.WarnContext(ctx, "no AcoustID key: files without good tags will wait in the inbox. Get a free key and set $SLEEVE_ACOUSTID_KEY")
 	} else if os.Getenv("SLEEVE_ACOUSTID_USER_KEY") == "" {
@@ -96,6 +103,13 @@ func serve(cmd *cobra.Command, s *settings, listen, version string) error {
 		}
 		page.Ready(h)
 		go func() { failed <- e.Run(ctx) }()
+		if giveIDs {
+			go func() {
+				if _, err := e.GiveIDs(ctx); err != nil && ctx.Err() == nil {
+					log.WarnContext(ctx, "can't give the songs an ID, so none was changed; the next start tries again", slog.Any("error", err))
+				}
+			}()
+		}
 		go func() { failed <- e.Watch(ctx) }()
 		go func() { failed <- e.WatchCovers(ctx) }()
 		go func() { failed <- e.Backups(ctx, filepath.Join(s.data, "backup")) }()

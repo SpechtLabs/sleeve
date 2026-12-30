@@ -22,6 +22,7 @@ const (
 	KindUndo     = "undo"
 	KindRestored = "restored"
 	KindEdited   = "edited" // tags, names or covers of songs in the library
+	KindNumbered = "ids"    // songs got an ID, which changes nothing that a person sees
 )
 
 var (
@@ -177,7 +178,7 @@ func (e *Engine) undo(ctx context.Context, id int64) error {
 	if c, err = e.DB.Change(ctx, id); err != nil { // again, now that nobody else can change it
 		return err
 	}
-	if c == nil || c.State != store.ChangeDone || c.Undone > 0 || c.Kind == KindUndo {
+	if c == nil || c.State != store.ChangeDone || c.Undone > 0 || c.Kind == KindUndo || c.Kind == KindNumbered {
 		return errNoUndo
 	}
 	if c.Kind == KindEdited {
@@ -190,7 +191,7 @@ func (e *Engine) undo(ctx context.Context, id int64) error {
 		if err != nil {
 			return err
 		}
-		if now == nil || now.File.SHA256 != t.File.SHA256 && (now.File.SampleMD5 != t.File.SampleMD5 || !sameTags(&now.Tags, &t.Tags)) {
+		if now == nil || now.File.SHA256 != t.File.SHA256 && (now.File.SampleMD5 != t.File.SampleMD5 || !unchanged(&now.Tags, &t.Tags)) {
 			return errLater
 		}
 		e.toAttic(u, e.LibraryPath(t.Path), t.Path, "undone", t.Tags.Artist+" - "+t.Tags.Title, t.File.Size)
@@ -257,7 +258,7 @@ const whyDiscarded = "discarded"
 
 // CanUndo says whether taking a change back would do anything.
 func CanUndo(c *store.Change) bool {
-	if c.State != store.ChangeDone || c.Undone > 0 || c.Kind == KindUndo {
+	if c.State != store.ChangeDone || c.Undone > 0 || c.Kind == KindUndo || c.Kind == KindNumbered {
 		return false
 	}
 	return c.Kind != KindAside || slices.ContainsFunc(c.Attic, isMusic)

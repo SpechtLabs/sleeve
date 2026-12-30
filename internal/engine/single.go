@@ -62,6 +62,7 @@ func (e *Engine) shelveSingle(ctx context.Context, d *store.Drop, it *item) erro
 	c := &store.Change{Kind: KindAdded, DropID: d.ID, Evidence: it.evidence}
 	for _, t := range worse {
 		c.Kind = KindReplaced
+		it.set.Keep(worse[0].Tags.Identity())
 		e.toAttic(c, e.LibraryPath(t.Path), t.Path, "replaced", t.Tags.Artist+" - "+t.Tags.Title, t.File.Size)
 		c.Removed = append(c.Removed, *t)
 	}
