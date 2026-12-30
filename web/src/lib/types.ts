@@ -143,7 +143,7 @@ export interface AtticEntry {
   created: number;
 }
 
-export type ChangeKind = "added" | "replaced" | "filled" | "aside" | "restored" | "undo" | "edited";
+export type ChangeKind = "added" | "replaced" | "filled" | "aside" | "restored" | "undo" | "edited" | "ids";
 
 export interface Change {
   id: number;

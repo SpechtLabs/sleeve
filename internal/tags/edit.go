@@ -19,7 +19,7 @@ var managed = map[string]bool{
 	taglib.Date: true, "YEAR": true, taglib.OriginalDate: true, "ORIGINALYEAR": true, taglib.ReleaseDate: true,
 	taglib.TrackNumber: true, "TRACKTOTAL": true, "TOTALTRACKS": true, taglib.DiscNumber: true, "DISCTOTAL": true, "TOTALDISCS": true,
 	taglib.MusicBrainzTrackID: true, taglib.MusicBrainzReleaseTrackID: true, taglib.MusicBrainzAlbumID: true, taglib.MusicBrainzReleaseGroupID: true,
-	taglib.MusicBrainzArtistID: true, taglib.MusicBrainzAlbumArtistID: true,
+	taglib.MusicBrainzArtistID: true, taglib.MusicBrainzAlbumArtistID: true, songID: true,
 }
 
 // Picture says what happens to the pictures of a file.
@@ -95,7 +95,7 @@ var managedFrames = map[string]bool{
 
 var managedTexts = map[string]bool{
 	"MUSICBRAINZ RELEASE TRACK ID": true, "MUSICBRAINZ ALBUM ID": true, "MUSICBRAINZ RELEASE GROUP ID": true, "MUSICBRAINZ ARTIST ID": true,
-	"MUSICBRAINZ ALBUM ARTIST ID": true, "ORIGINALDATE": true, "RELEASEDATE": true, "ORIGINALYEAR": true, "TOTALTRACKS": true, "TOTALDISCS": true,
+	"MUSICBRAINZ ALBUM ARTIST ID": true, songID: true, "ORIGINALDATE": true, "RELEASEDATE": true, "ORIGINALYEAR": true, "TOTALTRACKS": true, "TOTALDISCS": true,
 }
 
 const (

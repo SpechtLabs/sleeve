@@ -32,6 +32,7 @@ export function lastSentence(change: Change): string {
     restored: "Put back",
     undo: "Took back",
     edited: "Changed",
+    ids: "Gave an ID to",
   };
   return `${verbs[change.kind] ?? "Changed"} ${change.title}`;
 }

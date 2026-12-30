@@ -47,6 +47,10 @@ Songs whose length doesn't fit are left out at first. Tick them if you know bett
 
 **Change the cover…** takes a JPEG or PNG for the whole album. If an album has none and sleeve knows the release, it can also look in the Cover Art Archive.
 
+## Playlists
+
+Navidrome drops a renamed song from its playlists unless it knows the song's ID. [Connect Navidrome](navidrome.md) sets that up once.
+
 ## Take it back
 
 Press <kbd>Z</kbd>, or undo an older change in **History**. sleeve writes the old tags and covers back and gives every file its old name.

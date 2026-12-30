@@ -63,6 +63,7 @@ When sleeve files a song, it writes one clean set and removes everything else, i
 | Year, original date, release date | MusicBrainz. Singles keep your year if it's earlier |
 | Genre | Your files. Fillers such as *Other* or *Unknown* are dropped |
 | MusicBrainz ids for recording, track, release, release group and artists | MusicBrainz |
+| `SLEEVE_ID`, a permanent ID | sleeve, if the song has no MusicBrainz track id or loses it. [Navidrome](../guides/navidrome.md) can use it |
 | Front cover | Cover Art Archive, your pictures or your files, whichever is largest. JPEG, at most 1200 pixels |
 
 Guests stay in the track's artist and never in the album artist. MP3 files get ID3v2.3, the version that old players and iPods understand.

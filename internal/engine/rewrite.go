@@ -141,10 +141,10 @@ func (e *Engine) retagged(ctx context.Context, r *rewrite) (string, store.Edit, 
 	return out, x, syncFile(out)
 }
 
-// sameWords compares the tags that a person sees.
+// sameWords compares the tags that a person sees, and the ID.
 func sameWords(a, b *tags.Set) bool {
 	return a.Title == b.Title && a.Artist == b.Artist && a.AlbumArtist == b.AlbumArtist && a.Album == b.Album &&
-		a.Genre == b.Genre && a.Year == b.Year && a.Track == b.Track && a.Disc == b.Disc
+		a.Genre == b.Genre && a.Year == b.Year && a.Track == b.Track && a.Disc == b.Disc && a.ID == b.ID
 }
 
 // moveRest takes care of what isn't music: an album that moves takes its cover

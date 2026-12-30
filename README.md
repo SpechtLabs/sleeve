@@ -57,6 +57,7 @@ One container, one mount, no other services. The [compose file](deploy/compose.y
 | Install | [Synology NAS](docs/guides/install-synology.md) or [any Linux server](docs/guides/install-linux.md) |
 | Open it to yourself, and nobody else | [Tailscale or another proxy](docs/guides/access.md) |
 | New albums show up without a scan | [Connect Jellyfin](docs/guides/jellyfin.md) |
+| Playlists survive new names | [Connect Navidrome](docs/guides/navidrome.md) |
 | Bring the music you already have | [Start with an existing library](docs/guides/existing-library.md) |
 
 ## Documentation

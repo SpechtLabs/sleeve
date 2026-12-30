@@ -59,6 +59,10 @@ The library is unchanged and the files are safe. Press **Try again**; if it fail
 
 Look for `Jellyfin` in the log. If there's nothing, `SLEEVE_JELLYFIN_PATH` is probably not the path that Jellyfin uses. A manual scan in Jellyfin finds the music either way.
 
+## Songs vanish from Navidrome playlists
+
+They got a new title or artist, and Navidrome took them for other songs. [Connect Navidrome](navidrome.md) prevents that from now on.
+
 ## The disk fills up
 
 It's most likely the attic; its size is in the menu. [Free the space](undo.md#free-the-space) there.

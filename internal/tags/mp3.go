@@ -138,6 +138,7 @@ func id3(s *Set, cover []byte, more ...frame) []byte {
 	extra("MusicBrainz Release Group Id", s.ReleaseGroup)
 	extra("MusicBrainz Artist Id", strings.Join(s.ArtistIDs, "/"))
 	extra("MusicBrainz Album Artist Id", strings.Join(s.AlbumArtistIDs, "/"))
+	extra(songID, s.ID)
 	extra("ORIGINALDATE", s.OriginalDate)
 	extra("RELEASEDATE", s.ReleaseDate)
 	if len(cover) > 0 {

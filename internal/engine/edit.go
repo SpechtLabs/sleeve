@@ -325,8 +325,15 @@ func (p *plan) finish(onDisk func(string) bool) ([]*rewrite, []string, error) {
 	leaving := map[string]bool{} // names that become free
 	for _, t := range p.all {
 		s := p.sets[t.Path]
-		if s == nil || sameTags(s, &t.Tags) {
+		if s == nil {
 			continue
+		}
+		s.Keep(t.Tags.Identity())
+		if sameTags(s, &t.Tags) {
+			continue
+		}
+		if s.Identity() == "" {
+			s.ID = newID()
 		}
 		r := &rewrite{track: t, set: s, to: t.Path}
 		extension := path.Ext(t.Path)
@@ -543,12 +550,13 @@ func (e *Engine) undoEdits(ctx context.Context, c *store.Change) error {
 		if err != nil {
 			return err
 		}
-		if t == nil || !sameTags(&t.Tags, &x.New) {
+		if t == nil || !unchanged(&t.Tags, &x.New) {
 			return errLater
 		}
 		if x.From != x.To && !leaving[strings.ToLower(x.From)] && e.occupied(ctx, x.From) {
 			return fmt.Errorf("%s: %w", x.From, errOccupied)
 		}
+		x.Old.Keep(t.Tags.Identity())
 		r := &rewrite{track: t, set: &x.Old, to: x.From}
 		if x.Picture {
 			if sumOf(tags.Cover(e.LibraryPath(x.To))) != x.Cover {

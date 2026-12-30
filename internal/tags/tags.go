@@ -29,6 +29,7 @@ type Set struct {
 	OriginalDate   string   `json:"originaldate,omitempty"`
 	ReleaseDate    string   `json:"releasedate,omitempty"`
 	Recording      string   `json:"recording,omitempty"`
+	ID             string   `json:"songid,omitempty"` // see [Set.Identity]
 	ReleaseTrack   string   `json:"reltrack,omitempty"`
 	Release        string   `json:"release,omitempty"`
 	ReleaseGroup   string   `json:"releasegroup,omitempty"`
@@ -38,6 +39,26 @@ type Set struct {
 	TrackTotal     int      `json:"tracktotal,omitempty"`
 	Disc           int      `json:"disc,omitempty"`
 	DiscTotal      int      `json:"disctotal,omitempty"`
+}
+
+// songID is the tag with the ID of a Set. Navidrome can recognize songs by it.
+const songID = "SLEEVE_ID"
+
+// Identity is what a song is known by, whatever its other tags say. Most songs
+// have the number of their track on MusicBrainz. The ID is for the rest, and
+// for songs that lose this number: they keep it as their ID.
+func (s *Set) Identity() string {
+	if s.ID != "" {
+		return s.ID
+	}
+	return s.ReleaseTrack
+}
+
+// Keep gives the set the identity that the song had before.
+func (s *Set) Keep(identity string) {
+	if s.ID = identity; s.ID == s.ReleaseTrack {
+		s.ID = ""
+	}
 }
 
 // Singles is the album name of songs without an album. Media servers show them
@@ -133,7 +154,7 @@ func ReadSet(path string) (*Set, error) {
 	s := &Set{
 		Title: get(taglib.Title), Artist: get(taglib.Artist), AlbumArtist: get(taglib.AlbumArtist), Album: get(taglib.Album), Genre: get(taglib.Genre),
 		Year: get(taglib.Date), OriginalDate: get(taglib.OriginalDate), ReleaseDate: get(taglib.ReleaseDate), Recording: get(taglib.MusicBrainzTrackID),
-		ReleaseTrack: get(taglib.MusicBrainzReleaseTrackID), Release: get(taglib.MusicBrainzAlbumID), ReleaseGroup: get(taglib.MusicBrainzReleaseGroupID),
+		ID: get(songID), ReleaseTrack: get(taglib.MusicBrainzReleaseTrackID), Release: get(taglib.MusicBrainzAlbumID), ReleaseGroup: get(taglib.MusicBrainzReleaseGroupID),
 		ArtistIDs: list(taglib.MusicBrainzArtistID), AlbumArtistIDs: list(taglib.MusicBrainzAlbumArtistID),
 	}
 	s.Track, s.TrackTotal = count(taglib.TrackNumber, "TRACKTOTAL")
@@ -223,6 +244,7 @@ func (s *Set) fields(codec string) map[string][]string {
 	put(taglib.OriginalDate, s.OriginalDate)
 	put(taglib.ReleaseDate, s.ReleaseDate)
 	put(taglib.MusicBrainzTrackID, s.Recording)
+	put(songID, s.ID)
 	put(taglib.MusicBrainzReleaseTrackID, s.ReleaseTrack)
 	put(taglib.MusicBrainzAlbumID, s.Release)
 	put(taglib.MusicBrainzReleaseGroupID, s.ReleaseGroup)
