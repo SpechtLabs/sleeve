@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.6](https://github.com/SpechtLabs/sleeve/compare/v0.1.5...v0.1.6) (2026-12-30)
+
+
+### Features
+
+* share the matches you make by hand with AcoustID ([#37](https://github.com/SpechtLabs/sleeve/issues/37)) ([fefa53b](https://github.com/SpechtLabs/sleeve/commit/fefa53b1803c3ccbb52bbb18b92c88f5fd504712))
+
 ## [0.1.5](https://github.com/SpechtLabs/sleeve/compare/v0.1.4...v0.1.5) (2026-12-29)
 
 
