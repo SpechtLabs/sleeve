@@ -185,7 +185,7 @@ func TestFilesOnTheServerStayPrivate(t *testing.T) {
 
 func TestListsAreNeverNull(t *testing.T) {
 	url := start(t)
-	for _, p := range []string{"inbox", "rules", "history", "attic", "rules/preview?pattern=abc", "history?q=a%25b"} {
+	for _, p := range []string{"inbox", "rules", "history", "attic", "library", "rules/preview?pattern=abc", "history?q=a%25b"} {
 		if code, body := ask(t, "GET", url+"/api/"+p, ""); code != http.StatusOK || strings.TrimSpace(body) != "[]" {
 			t.Errorf("%s: %d %s", p, code, body)
 		}
@@ -217,5 +217,26 @@ func TestPictureInTheAttic(t *testing.T) {
 	}
 	if code, _ := ask(t, "GET", url+"/api/cover?attic=000001/notes.txt", ""); code != http.StatusNotFound {
 		t.Errorf("text: %d", code)
+	}
+}
+
+func TestLibraryAnswersInSentences(t *testing.T) {
+	url := start(t)
+	for _, c := range []struct{ name, path, body string }{
+		{"a song that's gone", "edit", `{"steps":[{"songs":["No/Such/01 - Song.flac"],"set":{"year":"1999"}}],"try":true}`},
+		{"no songs", "edit", `{"steps":[]}`},
+		{"a way out of the library", "edit", `{"steps":[{"songs":["../../etc/passwd"],"set":{"year":"1999"}}]}`},
+		{"a cover for nothing", "cover", `{"songs":["No/Such/01 - Song.flac"],"picture":"AAAA"}`},
+		{"a link to somewhere else", "compare", `{"songs":["No/Such/01 - Song.flac"],"link":"https://example.com/release/1"}`},
+		{"a link without songs", "link", `{"songs":[],"link":"https://musicbrainz.org/release/0f0f0f0f-0000-4000-8000-000000000000","only":[]}`},
+	} {
+		code, body := ask(t, "POST", url+"/api/library/"+c.path, c.body)
+		if code < 400 || code >= 500 || !strings.Contains(body, `"error"`) {
+			t.Errorf("%s: %d %s", c.name, code, body)
+		}
+		t.Log(c.name, code, strings.TrimSpace(body))
+	}
+	if code, _ := ask(t, "POST", url+"/api/library/edit", `{"steps":[]}`, "Sec-Fetch-Site", "cross-site"); code != http.StatusForbidden {
+		t.Errorf("another site may edit: %d", code)
 	}
 }

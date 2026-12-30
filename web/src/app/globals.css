@@ -1075,7 +1075,7 @@
     }
     .tabbar {
       display: grid;
-      grid-template-columns: repeat(5, 1fr);
+      grid-template-columns: repeat(6, 1fr);
       position: fixed;
       left: 0;
       right: 0;
@@ -1473,5 +1473,534 @@ main:focus {
   .did .link {
     color: inherit;
     font-weight: 700;
+  }
+}
+
+/* --- library -------------------------------------------------------------- */
+main:has(.library) {
+  max-width: 1680px;
+  padding: var(--s5) var(--s6) var(--s8);
+}
+
+.lib-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s4);
+  align-items: center;
+}
+
+.lib-top .field {
+  flex: 1 1 260px;
+  max-width: 440px;
+}
+
+.lib-faults {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: var(--s3) 0 var(--s5);
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.lib-faults button {
+  border: 1px solid var(--rule);
+  background: none;
+  padding: 4px 10px;
+  border-radius: var(--r);
+  font-size: 13px;
+  min-height: 30px;
+}
+
+.lib-faults button:hover {
+  background: var(--well);
+}
+
+.lib-faults button[aria-pressed="true"] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+
+.lib-cols {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr) 340px;
+  gap: var(--s5);
+  align-items: start;
+}
+
+.lib-cols.linking {
+  grid-template-columns: 200px minmax(0, 1fr);
+}
+
+.lib-artists {
+  position: sticky;
+  top: var(--s4);
+  max-height: calc(100vh - 2 * var(--s4));
+  overflow: auto;
+  border-right: 1px solid var(--rule);
+  padding-right: var(--s2);
+}
+
+.pick {
+  display: flex;
+  gap: var(--s2);
+  align-items: center;
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 0;
+  border-left: 4px solid transparent;
+  background: none;
+  text-align: left;
+}
+
+.pick:hover {
+  background: var(--well);
+}
+
+.pick > span:not(.cover) {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pick > .cover {
+  width: 40px;
+}
+
+.pick small {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--ink-2);
+}
+
+.pick[aria-current="true"],
+.pick.on {
+  background: var(--well);
+  border-left-color: var(--ink);
+  font-weight: 650;
+}
+
+.pick.spring {
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+
+.lib-who {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--s4);
+  font-size: 20px;
+  line-height: 1.2;
+  font-weight: 750;
+  font-stretch: 72%;
+  padding: var(--s5) 0 6px;
+  border-bottom: 2px solid var(--ink);
+}
+
+.lib-who .link {
+  flex: none;
+  font-weight: 400;
+  font-stretch: 100%;
+}
+
+.lib-shelf > .contents:first-child .lib-who {
+  padding-top: 0;
+}
+
+.alb {
+  border-bottom: 1px solid var(--rule);
+  /* Thousands of songs, and only a screenful of them drawn. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 60px;
+}
+
+.alb-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: 7px 8px 7px 6px;
+}
+
+.alb-head:hover,
+.song:hover {
+  background: var(--well);
+}
+
+.alb-head .cover {
+  width: 44px;
+}
+
+.cover.bare {
+  background: none;
+  border: 1.5px dashed var(--edge);
+}
+
+.alb-name {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  border: 0;
+  padding: 0;
+  background: none;
+  text-align: left;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.alb-name > span {
+  display: block;
+}
+
+.alb-name > .t-small {
+  font-weight: 400;
+}
+
+.miss {
+  color: var(--ink);
+  border-bottom: 1.5px dashed currentColor;
+}
+
+.btn.put {
+  min-height: 32px;
+  padding: 3px 10px;
+  font-size: 13px;
+}
+
+.alb.over {
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+
+.song {
+  display: grid;
+  grid-template-columns: 18px 34px minmax(0, 1fr) auto auto;
+  gap: 10px;
+  align-items: center;
+  min-height: 32px;
+  padding: 3px 8px 3px 6px;
+  border-block: 2px solid transparent;
+  cursor: default;
+  user-select: none;
+}
+
+.song .num {
+  text-align: right;
+}
+
+.song .tt {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.song .flags {
+  display: flex;
+  gap: var(--s2);
+}
+
+.song.sel {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.song.sel .quiet {
+  color: inherit;
+  opacity: 0.75;
+}
+
+.song.sel .miss {
+  color: inherit;
+}
+
+.song.sel .check {
+  accent-color: var(--edge);
+}
+
+.song.held {
+  opacity: 0.45;
+}
+
+.song.over {
+  border-top-color: var(--ink);
+}
+
+.song.cur:has(:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.song.cur .check:focus-visible {
+  outline: none;
+}
+
+.lib-panel {
+  position: sticky;
+  top: var(--s4);
+  max-height: calc(100vh - 2 * var(--s4));
+  overflow: auto;
+  border-left: 1px solid var(--rule);
+  padding: 0 4px var(--s4) var(--s5);
+}
+
+.lib-panel:focus {
+  outline: none;
+}
+
+.said {
+  background: var(--well);
+  padding: 9px 12px;
+  margin-bottom: var(--s4);
+  overflow-wrap: anywhere;
+}
+
+.edit-covers {
+  display: flex;
+  gap: 4px;
+  margin-bottom: var(--s3);
+}
+
+.edit-covers .cover {
+  width: 64px;
+}
+
+.edit-covers > :last-child {
+  margin-left: 6px;
+}
+
+.edit-field {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  align-items: center;
+  margin-top: 7px;
+}
+
+.edit-field label {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.edit-field.touched label {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.edit-field.touched .field {
+  border-color: var(--ink);
+}
+
+.edit-values {
+  grid-column: 2 / 4;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  font-size: 13px;
+}
+
+.edit-values .link {
+  text-align: left;
+  min-height: 24px;
+}
+
+.edit-diff {
+  display: grid;
+  gap: 5px;
+  margin-top: var(--s4);
+  padding-top: var(--s3);
+  border-top: 1px solid var(--rule);
+  overflow-wrap: anywhere;
+}
+
+.edit-diff s {
+  color: var(--ink-2);
+}
+
+.edit-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: var(--s4);
+}
+
+.edit-acts .btn {
+  white-space: normal;
+  text-align: left;
+}
+
+.edit-acts .link {
+  min-height: 24px;
+}
+
+.twin {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  padding: var(--s3) 0;
+}
+
+.twin + .twin {
+  border-top: 1px solid var(--rule);
+}
+
+.twin .btn {
+  white-space: normal;
+  text-align: left;
+}
+
+.move-list {
+  max-height: 340px;
+  overflow: auto;
+}
+
+.compare {
+  max-width: 980px;
+}
+
+.compare-table td:first-child {
+  width: 34px;
+}
+
+.compare-table td:nth-child(2),
+.compare-table td:nth-child(3) {
+  width: 42%;
+  overflow-wrap: anywhere;
+}
+
+.lib-strip {
+  position: fixed;
+  left: 50%;
+  bottom: var(--s4);
+  z-index: 12;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  max-width: 94vw;
+  padding: 10px 18px;
+  border-radius: var(--r);
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 550;
+}
+
+.lib-strip .link {
+  color: inherit;
+  white-space: nowrap;
+}
+
+.drag-badge {
+  position: fixed;
+  top: -100px;
+  left: 0;
+  padding: 6px 12px;
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 650;
+}
+
+@media (max-width: 1240px) {
+  .lib-cols {
+    grid-template-columns: 180px minmax(0, 1fr);
+  }
+
+  .lib-panel {
+    display: none;
+  }
+
+  /* The editor covers the lower part of the list, and the list can still scroll above it. */
+  .lib-cols.has .lib-panel {
+    display: block;
+    position: fixed;
+    inset: auto 0 0 var(--rail);
+    z-index: 9;
+    max-height: 56vh;
+    padding: var(--s4) var(--s6) var(--s5);
+    border-left: 0;
+    border-top: 2px solid var(--ink);
+    background: var(--paper);
+  }
+
+  .lib-cols.has .lib-shelf {
+    padding-bottom: 60vh;
+  }
+
+  .lib-cols.has .song {
+    scroll-margin-bottom: 62vh;
+  }
+}
+
+@media (max-width: 860px) {
+  main:has(.library) {
+    padding: var(--s4) var(--s4) 120px;
+  }
+
+  .lib-cols,
+  .lib-cols.linking {
+    display: block;
+  }
+
+  .lib-faults {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin-inline: calc(-1 * var(--s4));
+    padding-inline: var(--s4);
+  }
+
+  .lib-faults button {
+    flex: none;
+    min-height: 36px;
+  }
+
+  .lib-artists {
+    position: static;
+    display: flex;
+    max-height: none;
+    margin: 0 calc(-1 * var(--s4)) var(--s4);
+    padding: 0 var(--s4);
+    border: 0;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .lib-artists .pick {
+    flex: none;
+    width: auto;
+    max-width: 60vw;
+    min-height: 44px;
+    border-left: 0;
+    border-bottom: 4px solid transparent;
+  }
+
+  .lib-artists .pick[aria-current="true"] {
+    border-bottom-color: var(--ink);
+  }
+
+  .song {
+    min-height: 44px;
+    grid-template-columns: 18px 26px minmax(0, 1fr) auto;
+  }
+
+  .song .flags {
+    display: none;
+  }
+
+  .lib-cols.has .lib-panel {
+    inset: auto 0 53px 0;
+    padding: var(--s4);
+    max-height: 52vh;
+  }
+
+  .lib-strip {
+    bottom: 64px;
+  }
+
+  .edit-acts .link {
+    min-height: 32px;
+  }
+
+  .tabbar a {
+    font-size: 12px;
   }
 }

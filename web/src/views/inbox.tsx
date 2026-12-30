@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef } from "react";
 import { Empty, Note, Skeleton, Spine } from "@/components/parts";
+import { inChord, typing } from "@/lib/chord";
 import { plural } from "@/lib/format";
 import { splitTitle } from "@/lib/history";
 import { type Case, casesOf, findCase, headings, kindOf } from "@/lib/inbox";
@@ -13,12 +14,6 @@ import { type CaseKeys, CaseView } from "@/views/cases";
 
 function ask(item: Case): string {
   return item.group ? `Accept these ${item.questions.length} together?` : headings[kindOf(item.questions[0])];
-}
-
-function typing(target: EventTarget | null): boolean {
-  return (
-    target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
-  );
 }
 
 export function InboxView() {
@@ -50,6 +45,7 @@ export function InboxView() {
         event.metaKey ||
         event.ctrlKey ||
         event.altKey ||
+        inChord() ||
         typing(event.target) ||
         document.querySelector("[role=dialog],[role=alertdialog]")
       )

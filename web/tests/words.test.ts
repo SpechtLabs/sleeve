@@ -108,3 +108,20 @@ test("history groups by day and then by drop, newest first", () => {
     [1, [3]],
   ]);
 });
+
+test("a change in the library says what undo writes back", () => {
+  const change = {
+    id: 1,
+    kind: "edited",
+    title: "13 songs",
+    dir: "",
+    edited: 13,
+    drop: 0,
+    created: 0,
+    undone: 0,
+  } as Change;
+  expect(meta(change)).toBe("13 songs");
+  expect(undoEffect(change)).toBe("Writes the old tags back to these 13 songs and gives every file its old name.");
+  expect(undoEffect({ ...change, edited: 1 })).toContain("this song");
+  expect(atticReason("cover")).toContain("History");
+});

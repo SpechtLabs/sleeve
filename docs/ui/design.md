@@ -76,20 +76,21 @@ Quotes were read through a fetch tool that summarises pages, so check the wordin
 
 ## Information architecture
 
-Five pages and one sub-page. The rail lists them in the order music travels.
+Six pages and one sub-page. The rail lists them in the order music travels.
 
 | Page | Route | Rail shows | Answers |
 |---|---|---|---|
 | Drop | `/` | "2 running" or nothing | Where do I put music, and what's it doing now? |
 | Inbox | `/inbox`, `/inbox/{case}` | Orange count of cases | What does sleeve need from me? |
 | Rules | `/inbox/rules` | (linked from the inbox head) | What is answering on my behalf? |
+| Library | `/library` | Number of songs | What do I have, and what about it is wrong? |
+| Gaps | `/gaps` | Number of albums | Which albums are incomplete? |
 | History | `/history`, `/history/{entry}` | | What did it do, why, and how do I take it back? |
 | Attic | `/attic` | Size, "2.9 GB" | What left my library and can I get it back? |
-| Gaps | `/gaps` | Number of albums | Which albums are incomplete? |
 
-Shell, desktop: a 216 px rail on the left with the wordmark, the five links, and at the foot "Last thing done" with Undo, the connection line, the theme switch and the keys link. Content sits in one column, at most 1,320 px wide.
+Shell, desktop: a 216 px rail on the left with the wordmark, the six links, and at the foot "Last thing done" with Undo, the connection line, the theme switch and the keys link. Content sits in one column, at most 1,320 px wide; the library takes up to 1,680.
 
-Shell, phone (under 860 px): the rail becomes a top bar with the wordmark and the connection line. The five links move to a bottom bar of text tabs, 52 px tall. After you act, a dark strip above the tabs says what was done, with Undo; it stays until the next action.
+Shell, phone (under 860 px): the rail becomes a top bar with the wordmark and the connection line. The six links move to a bottom bar of text tabs, 52 px tall. After you act, a dark strip above the tabs says what was done, with Undo; it stays until the next action.
 
 Dropping files works on every page. The page you're on gets an ink outline and the title "Let go to drop 14 files"; on release you land on Drop.
 
@@ -248,6 +249,22 @@ A second section, "Discs sleeve can't fill", lists DVD, Blu-ray and cassette dis
 If a file for a gap is waiting in the inbox, the row says so in orange with a link.
 
 Empty: "No gaps". "Every album on your shelf has all its tracks."
+
+### Library
+
+Purpose: see everything, and correct it without leaving the page.
+
+Layout: search and flaw filters on top. Below, three columns: artists (200 px), the shelf with albums that open in place, and the editor (340 px). Under 1,240 px the editor covers the lower part of the window once something is selected; on a phone the artists become a row to swipe.
+
+Rules:
+
+- **Only touched fields are written.** Mixed values read "13 different, kept", with the commonest ones to pick from.
+- **The preview needs no dialog.** Old and new values stand above the button, and the button names the effect: "Change year on 13 songs".
+- **Dragging is never the only way.** "Move to…" and "Pick up" do the same with clicks and keys. While dragging, a strip says what letting go does: "“Last Ferry” becomes track 4".
+- **Nothing jumps.** After a change the selection follows the songs to their new names; the search, the filter and open albums stay. Escape gives back one thing at a time.
+- **What happened stands where you look.** "Changed year on 13 songs. Undo" appears in the editor, so it never covers the list.
+- **MusicBrainz is compared first.** Yours and theirs side by side, song by song, with the orange wash only on differences. Songs whose length doesn't fit start unticked.
+- Selected rows are inverted. An album or song without a cover shows a dashed frame, here where covers are looked after, and no drawn one.
 
 ## Errors
 

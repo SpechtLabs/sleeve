@@ -3,10 +3,12 @@
 //
 // Cookies choose other states: mock_scene=empty, mock_offline=1,
 // mock_fail=/api/attic (paths that start like this answer 503), mock_delay=800,
+// mock_copies=30 (thousands of songs in the library),
 // mock_unchecked=3 (albums whose track list couldn't be fetched).
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { Answer, Change, Drop, LiveEvent, Question } from "../src/lib/types.ts";
 import * as data from "./data.ts";
+import { compare, edit, makeLibrary } from "./library.ts";
 
 const steps = ["receive", "check", "identify", "shelve"] as const;
 
@@ -23,6 +25,10 @@ export function startMock(port: number): Server {
   let attic = data.attic();
   const gaps = data.gaps();
   let rules = data.rules();
+  let library = makeLibrary();
+  let copies = 1;
+  /** The library before each edit, by change. */
+  const before = new Map<number, typeof library>();
   const received = new Map<string, Set<string>>();
   const listeners = new Set<ServerResponse>();
   let nextId = 100;
@@ -99,7 +105,7 @@ export function startMock(port: number): Server {
     version: "mock",
     watched: "/media/.sleeve/incoming",
     inbox: questions.length,
-    songs: 2565,
+    songs: library.length,
     shares: true,
     atticFiles: attic.length,
     atticBytes: attic.reduce((sum, entry) => sum + entry.size, 0),
@@ -245,6 +251,7 @@ export function startMock(port: number): Server {
       if (change.kind === "undo" || change.undone) return fail(409, "That was taken back already.");
       if (change.kind === "replaced" && !attic.some((entry) => entry.title === change.title))
         return fail(409, "The copy it replaced was deleted from the attic, so there's nothing to put back.");
+      library = before.get(change.id) ?? library;
       change.undone = now();
       changes = [
         {
@@ -262,6 +269,63 @@ export function startMock(port: number): Server {
       ];
       emit({ kind: "library" });
       return send(204);
+    }
+    if (path.startsWith("/api/library")) {
+      if (Number(cookies.mock_copies) > 0 && Number(cookies.mock_copies) !== copies) {
+        copies = Number(cookies.mock_copies);
+        library = makeLibrary(copies);
+      }
+      if (path === "/api/library") return send(200, empty ? [] : library);
+      const body = json();
+      if (path === "/api/library/compare") {
+        await new Promise((resolve) => setTimeout(resolve, 600));
+        const found = compare(library, body.songs, body.link);
+        return typeof found === "string" ? fail(409, found) : send(200, found);
+      }
+      let steps = body.steps;
+      let title = "";
+      if (path === "/api/library/link") {
+        const found = compare(library, body.songs, body.link);
+        if (typeof found === "string") return fail(409, found);
+        steps = found.songs
+          .filter((song) => body.only.includes(song.path))
+          .map((song) => ({ songs: [song.path], set: { title: song.tags?.title, year: song.tags?.year } }));
+      }
+      const old = library;
+      let done = edit(library, steps ?? []);
+      if (path === "/api/library/cover") {
+        const dirs = library.filter((song) => body.songs.includes(song.path)).map((song) => song.dir);
+        const next = library.map((song) =>
+          dirs.includes(song.dir) ? { ...song, cover: true, size: song.size + 1 } : song,
+        );
+        done = { songs: next, effect: { songs: dirs.length, folders: [], paths: [], notes: [] } };
+      }
+      if (typeof done === "string") return fail(409, done);
+      if (body.try) return send(200, done.effect);
+      for (let n = 1; n <= Math.min(done.effect.songs, 20); n++) {
+        await new Promise((resolve) => setTimeout(resolve, 60));
+        emit({ kind: "edit", done: n, total: Math.min(done.effect.songs, 20) });
+      }
+      library = done.songs;
+      const first = library.find((song, index) => song !== old[index] && song.path !== old[index].path) ?? library[0];
+      title = done.effect.songs > 1 ? `${done.effect.songs} songs` : `${first.tags.artist} - ${first.tags.title}`;
+      changes = [
+        {
+          id: ++nextId,
+          kind: "edited",
+          title,
+          dir: first.dir,
+          evidence: ["Changed in the library."],
+          edited: done.effect.songs,
+          drop: 0,
+          created: now(),
+          undone: 0,
+        },
+        ...changes,
+      ];
+      before.set(nextId, old);
+      emit({ kind: "library" });
+      return send(200, { ...done.effect, change: nextId });
     }
     if (path === "/api/attic" && method === "GET") return send(200, empty ? [] : attic);
     if (path === "/api/attic/restore") {

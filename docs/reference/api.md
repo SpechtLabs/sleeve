@@ -29,6 +29,11 @@ Everything is JSON under `/api`, same origin, and no login code in the API itsel
 | `POST /api/attic/delete` `{paths}` | `{freed}`. For good; ask first |
 | `GET /api/gaps` | `{ready, unchecked, albums: [{dir, artist, album, release, year, marks: [bool], missing: [title], silent: ["DVD"], hidden}]}`. An album with only `silent` belongs to "Discs sleeve can't fill" |
 | `POST /api/gaps/hide` `{release, hidden}` | |
+| `GET /api/library` | `[Song]`, every song of the library: `{path, dir, tags: {title, artist, albumartist, album, year, genre, track, disc, …}, cover?, codec, size, duration, rate, bits?, bitrate, damaged?}`. `cover` is missing until sleeve has looked |
+| `POST /api/library/edit` `{steps: [{songs: [path], set: Fields}], try}` | Changes tags and answers with an `Effect`. All steps count as one change. With `try` it changes nothing and says what would happen |
+| `POST /api/library/cover` `{songs, picture?}` | Another cover for the albums and singles of these songs. `picture` is a JPEG or PNG in base64; without it, sleeve asks the Cover Art Archive. An `Effect` |
+| `POST /api/library/compare` `{songs, link}` | `{id, kind: "release" \| "recording", title, artist, year, songs: [{path, tags?, off, fits}], missing: [title]}`, changes nothing |
+| `POST /api/library/link` `{songs, link, only}` | Writes what the comparison said to the songs in `only`. An `Effect` |
 | `GET /api/cover?dir=…` or `?file=id`, `?track=path`, `?attic=path` | The picture, or 404 |
 | `GET /api/audio?file=id` or `?track=path`, `?attic=path` | The song, with ranges, for `<audio>` |
 
@@ -44,7 +49,13 @@ Everything is JSON under `/api`, same origin, and no login code in the API itsel
 
 ## Event
 
-`{kind: "drop" | "step" | "inbox" | "library" | "gaps", drop?, state?, step?, message?, done, total}`. `step` is one of `receive`, `check`, `identify`, `shelve`. Tagging and verifying happen inside `shelve`, album by album, so there are four steps and not six.
+`{kind: "drop" | "step" | "inbox" | "library" | "gaps" | "edit", drop?, state?, step?, message?, done, total}`. `step` is one of `receive`, `check`, `identify`, `shelve`. Tagging and verifying happen inside `shelve`, album by album, so there are four steps and not six. `edit` counts the songs of a running change on the Library page.
+
+## Fields and Effect
+
+`Fields` is `{title, artist, albumartist, album, year, genre, track, disc, single}`. What's missing stays as it is; an empty text or a 0 clears the field. `single: true` takes songs off their album.
+
+`Effect` is `{songs, folders: [{from, to, songs}], paths: [[old, new]], notes: [sentence], change?}`. `songs` counts the files that get rewritten or renamed, `paths` has the ones with another name, and `change` is the entry in the history.
 
 ## Question
 
@@ -84,4 +95,4 @@ A 409 means the answer doesn't work; show its sentence.
 
 ## Change
 
-`{id, kind: "added" | "replaced" | "filled" | "aside" | "restored" | "undo", title, dir, evidence: [sentence], added: [Track], removed: [Track], attic: [entry], emptied: [entry], drop, undoes?, created, undone, shared?: {waiting, sent, due?, sentAt?}}`; `shared` counts matches that go to AcoustID or went there, only in the history; `undone` is the time, 0 if it still stands. `Track` is `{path, dir, album, tags: {title, artist, albumArtist, album, track, disc, date, genre, …}, file: {codec, bits, rate, bitrate, duration, …}}`. An `undo` can't be undone; everything else with `undone: 0` offers it, and a 409 or 500 says why not.
+`{id, kind: "added" | "replaced" | "filled" | "aside" | "restored" | "undo" | "edited", title, dir, evidence: [sentence], added: [Track], removed: [Track], attic: [entry], emptied: [entry], drop, undoes?, created, undone, edited?, shared?: {waiting, sent, due?, sentAt?}}`; `shared` counts matches that go to AcoustID or went there, only in the history; `edited` counts songs with other tags or another cover. `undone` is the time, 0 if it still stands. `Track` is `{path, dir, album, tags: {title, artist, albumArtist, album, track, disc, date, genre, …}, file: {codec, bits, rate, bitrate, duration, …}}`. An `undo` can't be undone; everything else with `undone: 0` offers it, and a 409 or 500 says why not.

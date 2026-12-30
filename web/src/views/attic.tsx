@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { Cover, Empty, Modal, Note, PlayButton, Skeleton } from "@/components/parts";
 import { send } from "@/lib/client";
@@ -112,10 +113,12 @@ export function AtticView() {
                 <tr key={entry.path}>
                   <td>
                     <span className="flex items-center gap-3">
-                      <PlayButton
-                        src={`/api/audio?attic=${encodeURIComponent(entry.path)}`}
-                        what={entry.title || baseName(entry.path)}
-                      />
+                      {entry.why !== "cover" && (
+                        <PlayButton
+                          src={`/api/audio?attic=${encodeURIComponent(entry.path)}`}
+                          what={entry.title || baseName(entry.path)}
+                        />
+                      )}
                       <Cover
                         className="w-9"
                         seed={entry.title || entry.path}
@@ -135,9 +138,15 @@ export function AtticView() {
                   </td>
                   <td className="num">{size(entry.size)}</td>
                   <td className="act">
-                    <button type="button" className="link" disabled={busy} onClick={() => restore(entry)}>
-                      Put back
-                    </button>
+                    {entry.why === "cover" ? (
+                      <Link className="link" href="/history">
+                        History
+                      </Link>
+                    ) : (
+                      <button type="button" className="link" disabled={busy} onClick={() => restore(entry)}>
+                        Put back
+                      </button>
+                    )}
                     <button type="button" className="link" disabled={busy} onClick={() => setAsking([entry])}>
                       Delete
                     </button>

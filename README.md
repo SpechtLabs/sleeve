@@ -64,7 +64,7 @@ One container, one mount, no other services. The [compose file](deploy/compose.y
 | | |
 | --- | --- |
 | **Learn** | [Your first album](docs/getting-started/quick-start.md) |
-| **Do** | [Add music](docs/guides/add-music.md) · [Answer questions](docs/guides/answer-questions.md) · [Make rules](docs/guides/rules.md) · [Undo](docs/guides/undo.md) · [Complete albums](docs/guides/gaps.md) · [Back up](docs/guides/backup.md) · [Update](docs/guides/update.md) · [Troubleshooting](docs/guides/troubleshooting.md) |
+| **Do** | [Add music](docs/guides/add-music.md) · [Answer questions](docs/guides/answer-questions.md) · [Make rules](docs/guides/rules.md) · [Undo](docs/guides/undo.md) · [Complete albums](docs/guides/gaps.md) · [Tidy up your library](docs/guides/library.md) · [Back up](docs/guides/backup.md) · [Update](docs/guides/update.md) · [Troubleshooting](docs/guides/troubleshooting.md) |
 | **Look up** | [Settings](docs/reference/settings.md) · [Commands](docs/reference/commands.md) · [Files, names and tags](docs/reference/files.md) · [Questions and keys](docs/reference/questions.md) · [HTTP API](docs/reference/api.md) |
 | **Understand** | [How it decides](docs/understanding/how-it-decides.md) · [Which copy wins](docs/understanding/quality.md) · [Why nothing gets lost](docs/understanding/safety.md) · [What leaves your network](docs/understanding/privacy.md) · [Decisions](docs/understanding/design.md) |
 

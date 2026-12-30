@@ -14,6 +14,8 @@ sleeve doesn't tag the file you dropped. It makes a copy, writes tags and cover 
 
 The same check applies when a WAV becomes a FLAC, and when a CD in one file is cut into songs: put together again, the songs have to be the original.
 
+It also applies when you change tags in the library. There, sleeve remembers the old tags instead of keeping a second copy of the song, and undo writes them back.
+
 Lossy files are never converted, because that always costs quality.
 
 ## Either there or not

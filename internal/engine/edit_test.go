@@ -170,7 +170,7 @@ func TestEditJoinsAndLeavesAnAlbum(t *testing.T) {
 	if left.Release != "" || left.ReleaseGroup != "" || left.Track != 0 || left.TrackTotal != 0 || left.Album != tags.Singles || left.Recording != recordingID(3) {
 		t.Errorf("left: %+v", left)
 	}
-	b.want("library", b.library(), append(paths(".flac", 1, 2), folder+"cover.jpg", lone, "Odile Marrow/Singles/Paper Lantern.flac")...)
+	b.want("library", b.library(), append(paths(".flac", 1, 2), folder+"cover.jpg", "Odile Marrow/Singles/Paper Lantern.flac", lone)...)
 	b.inStep()
 
 	// A new album made of a single gets a folder without empty brackets.
