@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.8](https://github.com/SpechtLabs/sleeve/compare/v0.1.7...v0.1.8) (2026-12-30)
+
+
+### Features
+
+* keep songs in Navidrome playlists when they get new names ([#43](https://github.com/SpechtLabs/sleeve/issues/43)) ([b3b9716](https://github.com/SpechtLabs/sleeve/commit/b3b9716fab98e0dac952d2e91ce2c68de53546f5))
+
 ## [0.1.7](https://github.com/SpechtLabs/sleeve/compare/v0.1.6...v0.1.7) (2026-12-30)
 
 
