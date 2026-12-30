@@ -35,6 +35,13 @@ export function Compare({
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => field.current?.focus(), []);
 
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!waiting) return setSlow(false);
+    const timer = setTimeout(() => setSlow(true), 8000);
+    return () => clearTimeout(timer);
+  }, [waiting]);
+
   const compare = (text = link) => {
     if (!text.trim() || waiting) return;
     setWaiting(true);
@@ -110,6 +117,9 @@ export function Compare({
           {waiting ? "Comparing…" : "Compare"}
         </button>
       </form>
+      <p role="status" className={cn("quiet", slow && "mt-3")}>
+        {slow && "MusicBrainz is taking its time. sleeve asks again by itself, with longer and longer breaks."}
+      </p>
       {problem && (
         <div className="mt-4">
           <Note kind="bad" title={problem} />
