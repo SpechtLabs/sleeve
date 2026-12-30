@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sync"
 
 	_ "modernc.org/sqlite" // the database driver
 
@@ -45,6 +46,7 @@ CREATE TABLE IF NOT EXISTS rules (
 	id INTEGER PRIMARY KEY, pattern TEXT NOT NULL UNIQUE, artist TEXT NOT NULL, uses INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS hidden_gaps (release TEXT PRIMARY KEY) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS sessions (key TEXT PRIMARY KEY, name TEXT NOT NULL, until INTEGER NOT NULL) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS pictures (sha256 TEXT PRIMARY KEY, has INTEGER NOT NULL) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS shares (
 	file_id INTEGER PRIMARY KEY REFERENCES files(id), sha256 TEXT NOT NULL, recording TEXT NOT NULL, state TEXT NOT NULL, note TEXT NOT NULL DEFAULT '',
 	due INTEGER NOT NULL, changed INTEGER NOT NULL);
@@ -57,7 +59,14 @@ const checkVersion = 1
 
 // Store is safe for use by several goroutines.
 type Store struct {
-	db *sql.DB
+	db   *sql.DB
+	lean leanTracks
+}
+
+// leanTracks keeps the library in memory until a song changes.
+type leanTracks struct {
+	tracks []*Track
+	sync.Mutex
 }
 
 // Open opens the database and creates it if needed.

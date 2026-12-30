@@ -14,6 +14,7 @@ const kindWords: Record<Change["kind"], string> = {
   aside: "Went to the attic. Your shelf stayed as it was.",
   restored: "Put back from the attic.",
   undo: "Taken back by you.",
+  edited: "Changed by you.",
 };
 
 /** The one line under a spine: the first piece of evidence, or what kind of change it was. */
@@ -23,6 +24,7 @@ export function summary(change: Change): string {
 
 /** "11 tracks, FLAC". */
 export function meta(change: Change): string {
+  if (change.edited) return plural(change.edited, "song");
   const tracks = change.added ?? [];
   if (!tracks.length) {
     const aside = change.attic ?? [];
@@ -40,6 +42,8 @@ export function undoEffect(change: Change): string {
   const removed = change.removed?.length ?? 0;
   const aside = change.attic?.length ?? 0;
   const back = change.emptied?.length ?? 0;
+  if (change.edited)
+    return `Writes the old tags${aside ? " and covers" : ""} back to ${change.edited === 1 ? "this song" : `these ${change.edited} songs`} and gives every file its old name.`;
   const parts: string[] = [];
   if (added) parts.push(`moves ${added === 1 ? "this file" : `these ${added} files`} to the attic`);
   if (removed) parts.push(`puts back the ${plural(removed, "track")} it replaced`);
@@ -104,6 +108,7 @@ const atticReasons: Record<string, string> = {
   same: "Exactly this file is on your shelf already.",
   discarded: "You discarded it from the inbox.",
   undone: "You took its import back.",
+  cover: "An old cover. Undo the change in History to bring it back.",
   "not-music": "Not music. It came along in a drop and wasn't opened.",
 };
 

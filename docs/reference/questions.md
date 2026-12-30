@@ -42,7 +42,7 @@ History and the inbox use these sentences:
 
 | Key | Does |
 | --- | ---- |
-| <kbd>G</kbd>, then <kbd>D</kbd> <kbd>I</kbd> <kbd>H</kbd> <kbd>A</kbd> <kbd>P</kbd> | Go to Drop, Inbox, History, Attic, Gaps |
+| <kbd>G</kbd>, then <kbd>D</kbd> <kbd>I</kbd> <kbd>L</kbd> <kbd>P</kbd> <kbd>H</kbd> <kbd>A</kbd> | Go to Drop, Inbox, Library, Gaps, History, Attic |
 | <kbd>J</kbd> <kbd>K</kbd> | Next and previous item |
 | <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> | Pick a candidate |
 | <kbd>↵</kbd> | Do the main action |

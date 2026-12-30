@@ -91,7 +91,7 @@ func (s *Server) deleteRule(w http.ResponseWriter, r *http.Request) {
 // brief leaves out the fingerprints and everything else the page can't show.
 func brief(c *store.Change) *store.Change {
 	b := *c
-	b.Moves, b.Spent, b.Settled = nil, nil, nil
+	b.Moves, b.Spent, b.Settled, b.Edits = nil, nil, nil, nil
 	strip := func(ts []store.Track) []store.Track {
 		out := make([]store.Track, len(ts))
 		for i, t := range ts {
@@ -126,7 +126,7 @@ func (s *Server) history(w http.ResponseWriter, r *http.Request) {
 	}
 	out := make([]changeView, 0, len(cs))
 	for _, c := range cs {
-		out = append(out, changeView{Change: brief(c), Shared: sharedBy(c, shares)})
+		out = append(out, changeView{Change: brief(c), Edited: len(c.Edits), Shared: sharedBy(c, shares)})
 	}
 	reply(w, out)
 }
@@ -134,6 +134,7 @@ func (s *Server) history(w http.ResponseWriter, r *http.Request) {
 type changeView struct {
 	*store.Change
 	Shared *sharedView `json:"shared,omitempty"`
+	Edited int         `json:"edited,omitempty"` // songs with other tags or another cover
 }
 
 // sharedView counts the matches of a change that go to AcoustID, or went there.

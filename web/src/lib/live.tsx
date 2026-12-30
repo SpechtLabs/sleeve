@@ -34,6 +34,8 @@ interface Live {
   /** The sign-in ran out while the page was open. */
   signedOut: boolean;
   steps: ReadonlyMap<number, LiveEvent>;
+  /** Songs that a running edit has written, and how many it will. */
+  editing?: { done: number; total: number };
   rev: Revisions;
   reload: () => void;
   /** The open questions, oldest first. Undefined until the first answer. */
@@ -86,6 +88,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   const [offline, setOffline] = useState(false);
   const [signedOut, setSignedOut] = useState(false);
   const [steps, setSteps] = useState<ReadonlyMap<number, LiveEvent>>(new Map());
+  const [editing, setEditing] = useState<{ done: number; total: number }>();
   const [rev, setRev] = useState<Revisions>({ drop: 0, inbox: 0, library: 0, gaps: 0 });
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [note, setNote] = useState<{ text: string; undo: boolean }>();
@@ -133,6 +136,10 @@ export function LiveProvider({ children }: { children: ReactNode }) {
         }
         if (event.kind === "step") {
           if (event.drop) setSteps((now) => new Map(now).set(event.drop as number, event));
+          return;
+        }
+        if (event.kind === "edit") {
+          setEditing(event.done < event.total ? { done: event.done, total: event.total } : undefined);
           return;
         }
         const kind = event.kind;
@@ -251,6 +258,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       offline,
       signedOut,
       steps,
+      editing,
       rev,
       reload,
       questions,
@@ -270,6 +278,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       offline,
       signedOut,
       steps,
+      editing,
       rev,
       reload,
       questions,

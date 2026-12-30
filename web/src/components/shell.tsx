@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Modal, PlayerProvider } from "@/components/parts";
+import { endChord, inChord, startChord, typing } from "@/lib/chord";
 import { send, signOut } from "@/lib/client";
 import { plural, size, when } from "@/lib/format";
 import { casesOf } from "@/lib/inbox";
@@ -15,9 +16,10 @@ import { fromDrop } from "@/lib/upload";
 const pages = [
   { href: "/", label: "Drop", key: "d" },
   { href: "/inbox", label: "Inbox", key: "i" },
+  { href: "/library", label: "Library", key: "l" },
+  { href: "/gaps", label: "Gaps", key: "p" },
   { href: "/history", label: "History", key: "h" },
   { href: "/attic", label: "Attic", key: "a" },
-  { href: "/gaps", label: "Gaps", key: "p" },
 ] as const;
 
 /** What the last change was, in the words of the rail. */
@@ -29,6 +31,7 @@ export function lastSentence(change: Change): string {
     aside: "Set aside",
     restored: "Put back",
     undo: "Took back",
+    edited: "Changed",
   };
   return `${verbs[change.kind] ?? "Changed"} ${change.title}`;
 }
@@ -62,6 +65,7 @@ function useCounts() {
     side: {
       "/": running ? `${running} running` : "",
       "/inbox": "",
+      "/library": state?.songs ? state.songs.toLocaleString("en") : "",
       "/history": "",
       "/attic": state?.atticBytes ? size(state.atticBytes) : "",
       "/gaps": state?.gaps ? String(state.gaps) : "",
@@ -106,8 +110,21 @@ function useUndoLast() {
   return { last, can, undo, problem };
 }
 
+const libraryRows: [string[], string][] = [
+  [["↑", "↓"], "Next and previous song. With Shift, select more"],
+  [["Space"], "Select the song, or not"],
+  [["⌘", "A"], "Select everything that's shown"],
+  [["↵"], "Edit what's selected"],
+  [["M"], "Move to another album"],
+  [["P"], "Pick up, to put down elsewhere"],
+  [["L"], "Compare with a MusicBrainz link"],
+  [["/"], "Search"],
+  [["Esc"], "One step back"],
+  [["Z"], "Undo the last thing done"],
+];
+
 const keyRows: [string[], string][] = [
-  [["G", "D", "I", "H", "A", "P"], "Go to Drop, Inbox, History, Attic, Gaps"],
+  [["G", "D", "I", "L", "P", "H", "A"], "Go to Drop, Inbox, Library, Gaps, History, Attic"],
   [["J", "K"], "Next and previous item"],
   [["1", "2", "3"], "Pick a candidate"],
   [["↵"], "Do the main action"],
@@ -120,10 +137,12 @@ const keyRows: [string[], string][] = [
 ];
 
 function Keys({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const inLibrary = usePathname().startsWith("/library");
+  const rows = inLibrary ? [keyRows[0], ...libraryRows] : keyRows;
   return (
     <Modal open={open} onClose={onClose} title="Keys">
       <dl className="keys">
-        {keyRows.map(([keys, does]) => (
+        {rows.map(([keys, does]) => (
           <div key={does} className="contents">
             <dt className="flex flex-wrap items-center gap-1">
               {keys.map((key, index) => (
@@ -143,12 +162,6 @@ function Keys({ open, onClose }: { open: boolean; onClose: () => void }) {
         </button>
       </div>
     </Modal>
-  );
-}
-
-function typing(target: EventTarget | null): boolean {
-  return (
-    target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
   );
 }
 
@@ -215,7 +228,6 @@ function Frame({ children }: { children: ReactNode }) {
   }, [router, startUpload, say]);
 
   // Keys that work on every page. The inbox adds its own.
-  const chord = useRef(0);
   useEffect(() => {
     const down = (event: KeyboardEvent) => {
       if (
@@ -227,8 +239,8 @@ function Frame({ children }: { children: ReactNode }) {
       )
         return;
       const key = event.key.toLowerCase();
-      if (Date.now() - chord.current < 1500) {
-        chord.current = 0;
+      if (inChord()) {
+        endChord();
         const page = pages.find((item) => item.key === key);
         if (page) {
           event.preventDefault();
@@ -236,13 +248,14 @@ function Frame({ children }: { children: ReactNode }) {
           return;
         }
       }
-      if (key === "g") chord.current = Date.now();
+      if (key === "g") startChord();
       else if (event.key === "?") setKeys(true);
       else if (key === "z") undo();
       else if (key === "o") chooseFiles(false);
       else if (
         event.key === " " &&
         !(event.target instanceof HTMLButtonElement) &&
+        !(event.target instanceof HTMLInputElement) &&
         !(event.target instanceof HTMLAnchorElement)
       ) {
         const scope = document.activeElement?.closest("tr, li, article") ?? document;

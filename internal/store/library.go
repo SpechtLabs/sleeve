@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	slash "path"
 	"strings"
 	"time"
 
@@ -55,6 +56,7 @@ type Change struct {
 	Removed  []Track      `json:"removed,omitempty"`
 	Attic    []AtticEntry `json:"attic,omitempty"`   // new entries
 	Emptied  []AtticEntry `json:"emptied,omitempty"` // entries that leave the attic
+	Edits    []Edit       `json:"edits,omitempty"`   // songs that got other tags or another cover
 	// Spent are dropped files whose audio is in the library now, sample for
 	// sample. They're removed after the change.
 	Spent   []string  `json:"spent,omitempty"`
@@ -65,6 +67,20 @@ type Change struct {
 	Reopens int64     `json:"reopens,omitempty"` // a question that's open again after this
 	Created int64     `json:"created"`
 	Undone  int64     `json:"undone"`
+}
+
+// Edit is a song whose tags, name or cover changed. The audio is the same, so
+// the old tags are all it takes to bring the old file back.
+type Edit struct {
+	From    string   `json:"from"`
+	To      string   `json:"to"`
+	SHA256  string   `json:"sha256"`         // of the new file
+	Kept    string   `json:"kept,omitempty"` // the old cover, in the attic
+	Old     tags.Set `json:"old"`
+	New     tags.Set `json:"new"`
+	Size    int64    `json:"size"`
+	Cover   string   `json:"cover,omitempty"`   // checksum of the new cover, if it changed
+	Picture bool     `json:"picture,omitempty"` // the cover changed, or is gone if there's no checksum
 }
 
 // Settled is the new state of a dropped file.
@@ -101,7 +117,7 @@ func (s *Store) PlanChange(ctx context.Context, c *Change) error {
 
 // FinishChange records that all renames are done and updates the library.
 func (s *Store) FinishChange(ctx context.Context, c *Change) error {
-	return s.tx(ctx, func(tx *sql.Tx) error {
+	return s.changeTracks(ctx, func(tx *sql.Tx) error {
 		for i := range c.Removed {
 			if _, err := tx.ExecContext(ctx, `DELETE FROM tracks WHERE path = ?`, c.Removed[i].Path); err != nil {
 				return err
@@ -111,6 +127,9 @@ func (s *Store) FinishChange(ctx context.Context, c *Change) error {
 			if err := addTrack(ctx, tx, &c.Added[i]); err != nil {
 				return err
 			}
+		}
+		if err := editTracks(ctx, tx, c.Edits); err != nil {
+			return err
 		}
 		for _, a := range c.Emptied {
 			if _, err := tx.ExecContext(ctx, `DELETE FROM attic WHERE path = ?`, a.Path); err != nil {
@@ -142,6 +161,81 @@ func (s *Store) FinishChange(ctx context.Context, c *Change) error {
 	})
 }
 
+// editTracks gives songs their new tags and paths. It reads all of them
+// first, because two songs may trade places.
+func editTracks(ctx context.Context, tx *sql.Tx, edits []Edit) error {
+	ts := make([]Track, len(edits))
+	for i := range edits {
+		var body []byte
+		if err := tx.QueryRowContext(ctx, `SELECT body FROM tracks WHERE path = ?`, edits[i].From).Scan(&body); err != nil {
+			return fmt.Errorf("%s: %w", edits[i].From, err)
+		}
+		if err := json.Unmarshal(body, &ts[i]); err != nil {
+			return err
+		}
+	}
+	for i := range edits {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM tracks WHERE path = ?`, edits[i].From); err != nil {
+			return err
+		}
+		// Drops name the songs they became. The mark keeps trades apart.
+		for _, column := range []string{"result", "twin"} {
+			if _, err := tx.ExecContext(ctx, `UPDATE files SET `+column+` = '//' || ? WHERE `+column+` = ?`, edits[i].To, edits[i].From); err != nil {
+				return err
+			}
+		}
+	}
+	for i := range edits {
+		x, t := &edits[i], &ts[i]
+		was := t.File.SHA256
+		t.Path, t.Dir, t.Tags, t.Album = x.To, slash.Dir(x.To), x.New, !x.New.Single()
+		t.File.SHA256, t.File.Size = x.SHA256, x.Size
+		if err := addTrack(ctx, tx, t); err != nil {
+			return err
+		}
+		for _, column := range []string{"result", "twin"} {
+			if _, err := tx.ExecContext(ctx, `UPDATE files SET `+column+` = ? WHERE `+column+` = '//' || ?`, x.To, x.To); err != nil {
+				return err
+			}
+		}
+		// Whether it has a cover, as far as sleeve knows.
+		q, args := `INSERT OR REPLACE INTO pictures (sha256, has) SELECT ?, has FROM pictures WHERE sha256 = ?`, []any{x.SHA256, was}
+		if x.Picture {
+			q, args = `INSERT OR REPLACE INTO pictures (sha256, has) VALUES (?, ?)`, []any{x.SHA256, x.Cover != ""}
+		}
+		if _, err := tx.ExecContext(ctx, q, args...); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Pictures says which files have a cover inside, by checksum. A file that
+// isn't in the map hasn't been looked at.
+func (s *Store) Pictures(ctx context.Context) (map[string]bool, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT sha256, has FROM pictures`)
+	if err != nil {
+		return nil, fmt.Errorf("read covers: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[string]bool{}
+	for rows.Next() {
+		var sum string
+		var has bool
+		if err := rows.Scan(&sum, &has); err != nil {
+			return nil, fmt.Errorf("read covers: %w", err)
+		}
+		out[sum] = has
+	}
+	return out, rows.Err()
+}
+
+// SavePicture remembers whether a file has a cover inside.
+func (s *Store) SavePicture(ctx context.Context, sha256 string, has bool) error {
+	_, err := s.db.ExecContext(ctx, `INSERT OR REPLACE INTO pictures (sha256, has) VALUES (?, ?)`, sha256, has)
+	return err
+}
+
 func addTrack(ctx context.Context, tx *sql.Tx, t *Track) error {
 	body, err := json.Marshal(t)
 	if err != nil {
@@ -154,7 +248,7 @@ func addTrack(ctx context.Context, tx *sql.Tx, t *Track) error {
 
 // ReplaceTracks forgets the library and stores a new scan of it.
 func (s *Store) ReplaceTracks(ctx context.Context, ts []Track) error {
-	return s.tx(ctx, func(tx *sql.Tx) error {
+	return s.changeTracks(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM tracks`); err != nil {
 			return err
 		}
@@ -187,7 +281,7 @@ func (s *Store) TrackPaths(ctx context.Context) ([]string, error) {
 
 // ForgetTracks removes songs from the database. Their files are gone already.
 func (s *Store) ForgetTracks(ctx context.Context, paths []string) error {
-	return s.tx(ctx, func(tx *sql.Tx) error {
+	return s.changeTracks(ctx, func(tx *sql.Tx) error {
 		for _, p := range paths {
 			if _, err := tx.ExecContext(ctx, `DELETE FROM tracks WHERE path = ?`, p); err != nil {
 				return err
@@ -341,6 +435,36 @@ func (s *Store) Track(ctx context.Context, path string) (*Track, error) {
 
 // AllTracks returns the whole library.
 func (s *Store) AllTracks(ctx context.Context) ([]*Track, error) { return s.tracks(ctx, ``) }
+
+// Library returns every song without its fingerprint. The songs are shared, so
+// nobody may change them.
+func (s *Store) Library(ctx context.Context) ([]*Track, error) {
+	s.lean.Lock()
+	defer s.lean.Unlock()
+	if s.lean.tracks != nil {
+		return s.lean.tracks, nil
+	}
+	ts, err := s.AllTracks(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, t := range ts {
+		t.File.Raw, t.File.Fingerprint = nil, ""
+	}
+	if ts == nil {
+		ts = []*Track{}
+	}
+	s.lean.tracks = ts
+	return ts, nil
+}
+
+// changeTracks runs a transaction that changes songs.
+func (s *Store) changeTracks(ctx context.Context, do func(*sql.Tx) error) error {
+	s.lean.Lock()
+	defer s.lean.Unlock()
+	s.lean.tracks = nil
+	return s.tx(ctx, do)
+}
 
 // ArtistNames returns the spelling of every album artist in the library.
 func (s *Store) ArtistNames(ctx context.Context) ([]string, error) {

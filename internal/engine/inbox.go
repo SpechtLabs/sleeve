@@ -189,6 +189,9 @@ func (e *Engine) Restore(ctx context.Context, paths []string) ([]Restored, error
 }
 
 func (e *Engine) restore(ctx context.Context, a store.AtticEntry) (string, error) {
+	if a.Why == whyCover {
+		return "", fmt.Errorf("%w: This is an old cover. Undo the change in the history to bring it back.", ErrAnswer) //nolint:staticcheck // a person reads it
+	}
 	old, err := e.DB.LastTrack(ctx, a.Was)
 	if err != nil {
 		return "", err

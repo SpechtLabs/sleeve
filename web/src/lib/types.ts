@@ -6,7 +6,7 @@ export type FileState = "shelved" | "asked" | "attic" | "known" | "undone" | "ne
 export type StepName = "receive" | "check" | "identify" | "shelve";
 
 export interface LiveEvent {
-  kind: "drop" | "step" | "inbox" | "library" | "gaps";
+  kind: "drop" | "step" | "inbox" | "library" | "gaps" | "edit";
   drop?: number;
   state?: string;
   step?: StepName;
@@ -60,6 +60,71 @@ export interface TagSet {
   disc?: number;
 }
 
+/** Every tag that a song in the library has. */
+export interface SongTags extends TagSet {
+  genre?: string;
+  tracktotal?: number;
+  disctotal?: number;
+  recording?: string;
+  release?: string;
+}
+
+/** A song of the library. Its path is its name. */
+export interface Song {
+  path: string;
+  dir: string;
+  tags: SongTags;
+  codec: string;
+  size: number;
+  duration: number;
+  rate: number;
+  bits?: number;
+  bitrate: number;
+  damaged?: boolean;
+  /** Missing while sleeve hasn't looked. */
+  cover?: boolean;
+}
+
+/** The tags to write. What isn't named stays as it is. */
+export interface Fields {
+  title?: string;
+  artist?: string;
+  albumartist?: string;
+  album?: string;
+  year?: string;
+  genre?: string;
+  track?: number;
+  disc?: number;
+  /** Takes the songs off their album. */
+  single?: boolean;
+}
+
+export interface Retag {
+  songs: string[];
+  set: Fields;
+}
+
+/** What an edit does, or would do. */
+export interface Effect {
+  songs: number;
+  folders: { from: string; to: string; songs: number }[];
+  /** Old and new path of every song that gets another one. */
+  paths: [string, string][];
+  notes: string[];
+  change?: number;
+}
+
+/** Songs next to what a MusicBrainz link says about them. */
+export interface Linked {
+  id: string;
+  kind: "release" | "recording";
+  title: string;
+  artist: string;
+  year: string;
+  songs: { path: string; tags?: SongTags; off: number; fits: boolean }[];
+  missing: string[];
+}
+
 export interface Track {
   path: string;
   dir: string;
@@ -78,7 +143,7 @@ export interface AtticEntry {
   created: number;
 }
 
-export type ChangeKind = "added" | "replaced" | "filled" | "aside" | "restored" | "undo";
+export type ChangeKind = "added" | "replaced" | "filled" | "aside" | "restored" | "undo" | "edited";
 
 export interface Change {
   id: number;
@@ -94,6 +159,8 @@ export interface Change {
   undoes?: number;
   created: number;
   undone: number;
+  /** How many songs got other tags or another cover. */
+  edited?: number;
   /** Matches of this change that go to AcoustID, or went there. */
   shared?: Shared;
 }

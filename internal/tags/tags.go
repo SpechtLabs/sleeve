@@ -40,6 +40,13 @@ type Set struct {
 	DiscTotal      int      `json:"disctotal,omitempty"`
 }
 
+// Singles is the album name of songs without an album. Media servers show them
+// together under it.
+const Singles = "Singles"
+
+// Single reports whether the song has no album.
+func (s *Set) Single() bool { return s.Track == 0 && s.Album == Singles }
+
 // Read returns the tags of a file. A file without tags gives empty ones.
 func Read(path string) (music.Tags, error) {
 	raw, err := fields(path)
@@ -131,6 +138,11 @@ func ReadSet(path string) (*Set, error) {
 	}
 	s.Track, s.TrackTotal = count(taglib.TrackNumber, "TRACKTOTAL")
 	s.Disc, s.DiscTotal = count(taglib.DiscNumber, "DISCTOTAL")
+	for _, d := range raw[taglib.OriginalDate] { // ID3v2.3 has a field for the year only, and sleeve adds one for the date
+		if len(d) > len(s.OriginalDate) {
+			s.OriginalDate = d
+		}
+	}
 	s.Year = s.Year[:min(4, len(s.Year))]
 	return s, nil
 }
@@ -157,9 +169,19 @@ func Write(path, codec string, s *Set, cover []byte) error {
 	if codec == "mp3" {
 		return writeMP3(path, s, cover)
 	}
-	if codec == "flac" {
+	if codec == codecFLAC {
 		return writeFLAC(path, s, cover)
 	}
+	if err := dropPictures(path); err != nil {
+		return err
+	}
+	if err := taglib.WriteTags(path, s.fields(codec), taglib.Clear); err != nil {
+		return fmt.Errorf("write tags: %w", err)
+	}
+	return addPicture(path, cover)
+}
+
+func dropPictures(path string) error {
 	for range 32 { // every picture of the source, however many there are
 		p, err := taglib.ReadProperties(path)
 		if err != nil {
@@ -172,9 +194,10 @@ func Write(path, codec string, s *Set, cover []byte) error {
 			return fmt.Errorf("remove picture: %w", err)
 		}
 	}
-	if err := taglib.WriteTags(path, s.fields(codec), taglib.Clear); err != nil {
-		return fmt.Errorf("write tags: %w", err)
-	}
+	return nil
+}
+
+func addPicture(path string, cover []byte) error {
 	if len(cover) == 0 {
 		return nil
 	}

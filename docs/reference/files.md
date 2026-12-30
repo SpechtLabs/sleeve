@@ -54,7 +54,7 @@ Text files, documents, archives and system files are counted by their extension 
 
 ## Tags
 
-sleeve writes one clean set and removes everything else, including leftovers of old tag formats.
+When sleeve files a song, it writes one clean set and removes everything else, including leftovers of old tag formats. A change on the Library page touches only the fields you change.
 
 | Tag | From |
 | --- | ---- |

@@ -21,6 +21,7 @@ const (
 	KindAside    = "aside" // files went to the attic, the library stayed as it was
 	KindUndo     = "undo"
 	KindRestored = "restored"
+	KindEdited   = "edited" // tags, names or covers of songs in the library
 )
 
 var (
@@ -33,7 +34,7 @@ var (
 // apply writes a change down and then carries it out.
 func (e *Engine) apply(ctx context.Context, c *store.Change) error {
 	for _, m := range c.Moves { // look first, so a clash changes nothing
-		if _, err := os.Lstat(m.To); err == nil && !slices.ContainsFunc(c.Moves, func(x store.Move) bool { return x.From == m.To }) {
+		if _, err := os.Lstat(m.To); err == nil && !slices.ContainsFunc(c.Moves, func(x store.Move) bool { return strings.EqualFold(x.From, m.To) }) {
 			return fmt.Errorf("%s: %w", m.To, errOccupied)
 		}
 	}
@@ -52,6 +53,9 @@ func (e *Engine) finish(ctx context.Context, c *store.Change) error {
 		if e.beforeMove != nil {
 			e.beforeMove(i)
 		}
+		if e.outside(m.To) && exists(m.To) {
+			continue // it happened before a crash, and what's at the old place now is the new file
+		}
 		if _, err := os.Lstat(m.From); os.IsNotExist(err) {
 			if _, err := os.Lstat(m.To); err != nil {
 				return fmt.Errorf("%s: %w", m.From, errGone)
@@ -66,6 +70,9 @@ func (e *Engine) finish(ctx context.Context, c *store.Change) error {
 		}
 		touched[filepath.Dir(m.From)], touched[filepath.Dir(m.To)] = true, true
 	}
+	if e.beforeMove != nil {
+		e.beforeMove(len(c.Moves))
+	}
 	for d := range touched {
 		syncDir(d)
 	}
@@ -74,16 +81,23 @@ func (e *Engine) finish(ctx context.Context, c *store.Change) error {
 	}
 	c.State = store.ChangeDone
 	for _, p := range c.Spent {
-		if strings.HasPrefix(p, e.incoming()+string(filepath.Separator)) {
+		if below(p, e.incoming()) || below(p, e.work()) {
 			_ = os.Remove(p) // the same audio is in the library; a leftover does no harm
 		}
 	}
 	var dirs []string
-	for _, t := range slices.Concat(c.Added, c.Removed) {
-		if !slices.Contains(dirs, t.Dir) {
-			dirs = append(dirs, t.Dir)
-			e.tidy(t.Dir)
+	visit := func(dir string) {
+		if !slices.Contains(dirs, dir) {
+			dirs = append(dirs, dir)
+			e.tidy(dir)
 		}
+	}
+	for _, t := range slices.Concat(c.Added, c.Removed) {
+		visit(t.Dir)
+	}
+	for i := range c.Edits {
+		visit(path.Dir(c.Edits[i].From))
+		visit(path.Dir(c.Edits[i].To))
 	}
 	if len(dirs) > 0 {
 		e.Events.Send(Event{Kind: eventLibrary})
@@ -94,6 +108,12 @@ func (e *Engine) finish(ctx context.Context, c *store.Change) error {
 	return nil
 }
 
+func below(p, dir string) bool { return strings.HasPrefix(p, dir+string(filepath.Separator)) }
+
+// outside reports whether a path belongs to sleeve's own folder. Every name
+// there is used once, so a file that has arrived there won't move again.
+func (e *Engine) outside(p string) bool { return below(p, e.attic()) || below(p, e.work()) }
+
 // tidy removes a library folder that has only its cover left.
 func (e *Engine) tidy(dir string) {
 	full := e.LibraryPath(dir)
@@ -102,7 +122,7 @@ func (e *Engine) tidy(dir string) {
 		return
 	}
 	for _, x := range es {
-		if x.Name() != "cover.jpg" && x.Name() != ".DS_Store" {
+		if x.Name() != coverFile && x.Name() != ".DS_Store" {
 			return
 		}
 	}
@@ -160,6 +180,9 @@ func (e *Engine) undo(ctx context.Context, id int64) error {
 	if c == nil || c.State != store.ChangeDone || c.Undone > 0 || c.Kind == KindUndo {
 		return errNoUndo
 	}
+	if c.Kind == KindEdited {
+		return e.undoEdits(ctx, c)
+	}
 	u := &store.Change{Kind: KindUndo, DropID: c.DropID, Title: c.Title, Dir: c.Dir, Undoes: c.ID}
 	for i := range c.Added {
 		t := &c.Added[i]
@@ -167,7 +190,7 @@ func (e *Engine) undo(ctx context.Context, id int64) error {
 		if err != nil {
 			return err
 		}
-		if now == nil || now.File.SHA256 != t.File.SHA256 {
+		if now == nil || now.File.SHA256 != t.File.SHA256 && (now.File.SampleMD5 != t.File.SampleMD5 || !sameTags(&now.Tags, &t.Tags)) {
 			return errLater
 		}
 		e.toAttic(u, e.LibraryPath(t.Path), t.Path, "undone", t.Tags.Artist+" - "+t.Tags.Title, t.File.Size)

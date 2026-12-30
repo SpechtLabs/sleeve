@@ -17,6 +17,7 @@ const (
 	blockComment    = 4
 	blockPicture    = 6
 
+	codecFLAC       = "flac"
 	blockHeaderSize = 4
 	streamInfoSize  = 34
 	maxBlockSize    = 1<<24 - 1
@@ -66,6 +67,28 @@ func flacBlocks(b []byte) (blocks []flacBlock, audio []byte, err error) {
 // writeFLAC keeps the stream info, the seek table and the audio, and writes
 // everything else anew.
 func writeFLAC(path string, s *Set, cover []byte) error {
+	return remakeFLAC(path, func([]flacBlock) map[string][]string { return s.fields(codecFLAC) }, cover, false)
+}
+
+// editFLAC changes only the tags of the set, and the pictures only if there's
+// a new one or if they have to go.
+func editFLAC(path string, s *Set, cover []byte, keepPictures bool) error {
+	return remakeFLAC(path, func(blocks []flacBlock) map[string][]string {
+		old := map[string][]string{}
+		for _, x := range blocks {
+			if x.kind == blockComment {
+				readComments(x.body, old)
+			}
+		}
+		if !keepPictures {
+			delete(old, "METADATA_BLOCK_PICTURE")
+		}
+		return merge(old, s.fields(codecFLAC))
+	}, cover, keepPictures)
+}
+
+// remakeFLAC writes the metadata anew and copies the audio as it is.
+func remakeFLAC(path string, tags func([]flacBlock) map[string][]string, cover []byte, keepPictures bool) error {
 	b, err := os.ReadFile(path)
 	if err != nil {
 		return fmt.Errorf("read file: %w", err)
@@ -82,7 +105,14 @@ func writeFLAC(path string, s *Set, cover []byte) error {
 		}
 		return nil
 	}
-	next := slices.Concat(keep(blockStreamInfo), keep(blockSeekTable), []flacBlock{{kind: blockComment, body: comments(s.fields("flac"))}})
+	next := slices.Concat(keep(blockStreamInfo), keep(blockSeekTable), []flacBlock{{kind: blockComment, body: comments(tags(blocks))}})
+	if keepPictures {
+		for _, x := range blocks {
+			if x.kind == blockPicture {
+				next = append(next, x)
+			}
+		}
+	}
 	if len(cover) > 0 {
 		pic := pictureBlock(cover)
 		if len(pic) > maxBlockSize {

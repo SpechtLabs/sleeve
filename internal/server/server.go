@@ -14,6 +14,7 @@ import (
 
 	"github.com/spechtlabs/sleeve/internal/engine"
 	"github.com/spechtlabs/sleeve/internal/login"
+	"github.com/spechtlabs/sleeve/internal/music"
 )
 
 // Config says who may use the page.
@@ -54,6 +55,11 @@ func New(cfg Config, e *engine.Engine, page http.Handler, log *slog.Logger) (htt
 	api.HandleFunc("GET /api/rules", s.rules)
 	api.HandleFunc("GET /api/rules/preview", s.previewRule)
 	api.HandleFunc("DELETE /api/rules/{id}", s.deleteRule)
+	api.HandleFunc("GET /api/library", s.library)
+	api.HandleFunc("POST /api/library/edit", s.editLibrary)
+	api.HandleFunc("POST /api/library/cover", s.setCover)
+	api.HandleFunc("POST /api/library/compare", s.compareSongs)
+	api.HandleFunc("POST /api/library/link", s.useLink)
 	api.HandleFunc("GET /api/history", s.history)
 	api.HandleFunc("POST /api/history/{id}/undo", s.undo)
 	api.HandleFunc("GET /api/attic", s.attic)
@@ -148,6 +154,8 @@ func (s *Server) problem(w http.ResponseWriter, r *http.Request, err error) {
 		return
 	case errors.Is(err, engine.ErrAnswer):
 		fail(w, http.StatusConflict, strings.TrimPrefix(err.Error(), engine.ErrAnswer.Error()+": "))
+	case errors.Is(err, music.ErrUnreachable):
+		fail(w, http.StatusServiceUnavailable, "MusicBrainz or one of its neighbors doesn't answer right now. Nothing was changed; try again in a moment.")
 	default:
 		s.log.ErrorContext(r.Context(), "request failed", slog.String("path", r.URL.Path), slog.Any("error", err))
 		fail(w, http.StatusInternalServerError, err.Error())

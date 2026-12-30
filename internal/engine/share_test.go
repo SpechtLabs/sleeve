@@ -209,3 +209,21 @@ func TestSharingSurvivesProblems(t *testing.T) {
 		t.Errorf("one of two is refused: %s, %d submissions", s, len(g.got))
 	}
 }
+
+func TestAWrongKeyLosesNothing(t *testing.T) {
+	b := newBench(t)
+	g := b.sharing()
+	b.answerWith(b.unnamed(1), &Answer{Action: "recording", Recording: recordingID(1)})
+	b.e.AcoustID = acoustid.New(b.e.DB, "app", "", acoustid.WithBase(g.base))
+	if s := b.shares(24 * time.Hour); s != store.ShareWaiting || len(g.got) != 0 {
+		t.Fatalf("without a user key: %s, %d submissions", s, len(g.got))
+	}
+	b.e.AcoustID = g.client(b)
+	if b.shares(0); len(g.got) != 0 {
+		t.Error("asked again without a break")
+	}
+	b.e.nextShare = time.Time{}
+	if s := b.shares(0); s != store.ShareSent {
+		t.Errorf("with the key: %s", s)
+	}
+}
