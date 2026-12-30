@@ -95,16 +95,18 @@ func dropAPEBack(b []byte) []byte {
 	return b[:len(b)-n]
 }
 
-func id3(s *Set, cover []byte) []byte {
+// id3 makes a tag from a set, a cover and frames that go in as they are.
+func id3(s *Set, cover []byte, more ...frame) []byte {
 	var frames bytes.Buffer
-	frame := func(id string, body []byte) {
-		frames.WriteString(id)
+	put := func(f frame) {
+		frames.WriteString(f.id)
 		var size [4]byte
-		binary.BigEndian.PutUint32(size[:], uint32(len(body)))
+		binary.BigEndian.PutUint32(size[:], uint32(len(f.body)))
 		frames.Write(size[:])
-		frames.Write([]byte{0, 0})
-		frames.Write(body)
+		frames.Write(f.flags[:])
+		frames.Write(f.body)
 	}
+	frame := func(id string, body []byte) { put(frame{id: id, body: body}) }
 	text := func(id, v string) {
 		if v != "" {
 			frame(id, append([]byte{1}, utf16le(v)...))
@@ -114,7 +116,7 @@ func id3(s *Set, cover []byte) []byte {
 		if v != "" {
 			body := append([]byte{1}, utf16le(desc)...)
 			body = append(body, 0, 0)
-			frame("TXXX", append(body, utf16le(v)...))
+			frame(frameUserText, append(body, utf16le(v)...))
 		}
 	}
 	text("TIT2", s.Title)
@@ -129,7 +131,7 @@ func id3(s *Set, cover []byte) []byte {
 	}
 	text("TCON", s.Genre)
 	if s.Recording != "" {
-		frame("UFID", append([]byte("http://musicbrainz.org\x00"), s.Recording...))
+		frame(frameIdentifier, append([]byte(musicBrainzUFID), s.Recording...))
 	}
 	extra("MusicBrainz Release Track Id", s.ReleaseTrack)
 	extra("MusicBrainz Album Id", s.Release)
@@ -139,7 +141,10 @@ func id3(s *Set, cover []byte) []byte {
 	extra("ORIGINALDATE", s.OriginalDate)
 	extra("RELEASEDATE", s.ReleaseDate)
 	if len(cover) > 0 {
-		frame("APIC", append([]byte("\x00image/jpeg\x00\x03\x00"), cover...))
+		frame(framePicture, append([]byte("\x00image/jpeg\x00\x03\x00"), cover...))
+	}
+	for _, f := range more {
+		put(f)
 	}
 	n := frames.Len() + padding
 	out := make([]byte, 0, id3HeaderSize+n)

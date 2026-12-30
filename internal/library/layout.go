@@ -17,7 +17,6 @@ import (
 )
 
 const (
-	singles     = "Singles"
 	maxNameSize = 200 // bytes; file systems allow 255
 )
 
@@ -57,8 +56,11 @@ func Name(s string) string {
 
 // Folder is the album's folder below the library.
 func Folder(t *tags.Set) string {
-	if t.Track == 0 && t.Album == singles {
-		return path.Join(Name(t.AlbumArtist), singles)
+	if t.Single() {
+		return path.Join(Name(t.AlbumArtist), tags.Singles)
+	}
+	if t.Year == "" {
+		return path.Join(Name(t.AlbumArtist), Name(t.Album))
 	}
 	return path.Join(Name(t.AlbumArtist), Name(fmt.Sprintf("%s (%s)", t.Album, t.Year)))
 }
@@ -111,7 +113,7 @@ func AlbumTags(r *musicbrainz.Release, fit *match.Fit, edition string) *tags.Set
 // SingleTags are the tags for a recording that has no album here. ownYear is
 // the year in the file's own tags.
 func SingleTags(r *musicbrainz.Recording, ownYear string) *tags.Set {
-	s := &tags.Set{Title: Text(r.Title), Artist: Text(musicbrainz.CreditName(r.ArtistCredit)), Album: singles, Recording: r.ID}
+	s := &tags.Set{Title: Text(r.Title), Artist: Text(musicbrainz.CreditName(r.ArtistCredit)), Album: tags.Singles, Recording: r.ID}
 	if len(r.ArtistCredit) > 0 {
 		s.AlbumArtist, s.AlbumArtistIDs = Text(r.ArtistCredit[0].Name), []string{r.ArtistCredit[0].Artist.ID}
 	}

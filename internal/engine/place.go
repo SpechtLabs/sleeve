@@ -266,18 +266,7 @@ var editionYear = regexp.MustCompile(`^\d{4}`)
 
 // edition finds a label if another release already has the plain folder name.
 func (e *Engine) edition(ctx context.Context, r *musicbrainz.Release, fit *match.Fit) (string, error) {
-	labels := []string{""}
-	if r.Disambiguation != "" {
-		labels = append(labels, r.Disambiguation)
-	}
-	if r.Country != "" && r.Country != "XW" && r.Country != "XE" {
-		labels = append(labels, r.Country+" edition")
-	}
-	if y := editionYear.FindString(r.Date); y != "" {
-		labels = append(labels, y+" edition")
-	}
-	labels = append(labels, r.ID[:8])
-	for _, l := range labels {
+	for _, l := range editionLabels(r) {
 		dir := e.spell(ctx, library.AlbumTags(r, fit, l))
 		ts, err := e.DB.TracksIn(ctx, library.Folder(dir))
 		if err != nil {
@@ -288,6 +277,22 @@ func (e *Engine) edition(ctx context.Context, r *musicbrainz.Release, fit *match
 		}
 	}
 	return r.ID, nil
+}
+
+// editionLabels lists what can tell an edition from the others, the nicest
+// first.
+func editionLabels(r *musicbrainz.Release) []string {
+	labels := []string{""}
+	if r.Disambiguation != "" {
+		labels = append(labels, r.Disambiguation)
+	}
+	if r.Country != "" && r.Country != "XW" && r.Country != "XE" {
+		labels = append(labels, r.Country+" edition")
+	}
+	if y := editionYear.FindString(r.Date); y != "" {
+		labels = append(labels, y+" edition")
+	}
+	return append(labels, r.ID[:8])
 }
 
 // spell uses the spelling of an artist that the library already has.
@@ -362,7 +367,7 @@ func (e *Engine) shelve(ctx context.Context, c *store.Change, items []*item, old
 		if err := writeCover(staged, img); err != nil {
 			return err
 		}
-		if to := e.LibraryPath(path.Join(c.Dir, "cover.jpg")); !exists(to) {
+		if to := e.LibraryPath(path.Join(c.Dir, coverFile)); !exists(to) {
 			c.Moves = append(c.Moves, store.Move{From: staged, To: to})
 		}
 	}

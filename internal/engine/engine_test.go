@@ -438,7 +438,7 @@ func TestDiscardAndRestore(t *testing.T) {
 // expects the same end each time.
 func TestCrash(t *testing.T) {
 	t.Parallel()
-	for stop := range 2 * songs4 {
+	for stop := range 2*songs4 + 1 {
 		t.Run(fmt.Sprint("after ", stop), func(t *testing.T) {
 			b := newBench(t)
 			b.drop(b.rip("mp3", ".mp3", 1, 2, 3, 4))
