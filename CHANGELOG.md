@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.7](https://github.com/SpechtLabs/sleeve/compare/v0.1.6...v0.1.7) (2026-12-30)
+
+
+### Features
+
+* manage the whole library in the browser ([#39](https://github.com/SpechtLabs/sleeve/issues/39)) ([8403e30](https://github.com/SpechtLabs/sleeve/commit/8403e304daafaaf0bcde6cf70de2f0295f9f1ab5))
+
 ## [0.1.6](https://github.com/SpechtLabs/sleeve/compare/v0.1.5...v0.1.6) (2026-12-30)
 
 
