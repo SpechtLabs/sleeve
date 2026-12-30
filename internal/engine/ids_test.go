@@ -71,6 +71,27 @@ func TestABetterCopyTakesOverTheIdentity(t *testing.T) {
 	b.inStep()
 }
 
+func TestABetterSingleTakesOverTheID(t *testing.T) {
+	b := newBench(t)
+	names := &Answer{Action: "tags", Title: "Salt Road", Artist: "Ines Vale"}
+	add := func(name string, extra ...string) {
+		b.drop(b.song(name, 0, 21, "Salt Road", "Ines Vale", "", extra...))
+		for _, q := range b.questions() {
+			if err := b.e.Answer(b.Context(), q.ID, names); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	add("a.mp3", "-b:a", "128k")
+	id := b.identity("Ines Vale/Singles/Salt Road.mp3")
+	add("a.flac")
+	b.want("library", b.library(), "Ines Vale/Singles/Salt Road.flac")
+	if got := b.identity("Ines Vale/Singles/Salt Road.flac"); id == "" || got != id {
+		t.Errorf("the ID was %q and is %q", id, got)
+	}
+	b.inStep()
+}
+
 // stamp gives a song an ID, or takes it away, as if another version of sleeve
 // had written the file.
 func (b *bench) stamp(rel, id string) {
