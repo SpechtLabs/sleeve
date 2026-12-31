@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.9](https://github.com/SpechtLabs/sleeve/compare/v0.1.8...v0.1.9) (2026-12-31)
+
+
+### Features
+
+* look up genre, tempo and mood ([#47](https://github.com/SpechtLabs/sleeve/issues/47)) ([fdbf0ac](https://github.com/SpechtLabs/sleeve/commit/fdbf0acf53f50d258e038e9917de8ec3ce8f8703))
+
 ## [0.1.8](https://github.com/SpechtLabs/sleeve/compare/v0.1.7...v0.1.8) (2026-12-30)
 
 
