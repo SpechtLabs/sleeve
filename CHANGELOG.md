@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.10](https://github.com/SpechtLabs/sleeve/compare/v0.1.9...v0.1.10) (2026-12-31)
+
+
+### Features
+
+* keep the settings in a file ([#49](https://github.com/SpechtLabs/sleeve/issues/49)) ([3648b06](https://github.com/SpechtLabs/sleeve/commit/3648b06cf010ce7ce72adde91b9183356915ca6f))
+
 ## [0.1.9](https://github.com/SpechtLabs/sleeve/compare/v0.1.8...v0.1.9) (2026-12-31)
 
 
