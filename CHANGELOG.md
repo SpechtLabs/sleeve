@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.13](https://github.com/SpechtLabs/sleeve/compare/v0.1.12...v0.1.13) (2026-12-31)
+
+
+### Bug Fixes
+
+* give loose audiobooks folders of their own ([#56](https://github.com/SpechtLabs/sleeve/issues/56)) ([d20517e](https://github.com/SpechtLabs/sleeve/commit/d20517e2e316e77a89ce7a9c9096b9f5995a5812))
+
 ## [0.1.12](https://github.com/SpechtLabs/sleeve/compare/v0.1.11...v0.1.12) (2026-12-31)
 
 
