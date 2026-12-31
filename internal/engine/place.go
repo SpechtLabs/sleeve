@@ -337,11 +337,17 @@ func (e *Engine) shelve(ctx context.Context, c *store.Change, items []*item, old
 	first := items[0].set
 	album := first.Track > 0
 	genre := commonGenre(files)
+	for _, it := range items {
+		it.set.Genre = genre
+	}
+	if err := e.detailsFor(ctx, items); err != nil {
+		return err
+	}
 	img, err := e.findCover(ctx, first.Release, first.ReleaseGroup, files)
 	if err != nil {
 		return err
 	}
-	staged, facts, err := e.buildAll(ctx, items, genre, img)
+	staged, facts, err := e.buildAll(ctx, items, img)
 	if err != nil {
 		return err
 	}
@@ -381,11 +387,10 @@ func (e *Engine) shelve(ctx context.Context, c *store.Change, items []*item, old
 
 // buildAll makes the finished files of an album side by side. If one fails,
 // none of them is used.
-func (e *Engine) buildAll(ctx context.Context, items []*item, genre string, img []byte) ([]string, []music.File, error) {
+func (e *Engine) buildAll(ctx context.Context, items []*item, img []byte) ([]string, []music.File, error) {
 	staged, facts, errs := make([]string, len(items)), make([]music.File, len(items)), make([]error, len(items))
 	slots, wg := make(chan struct{}, max(1, e.cfg.Workers)), sync.WaitGroup{}
 	for i, it := range items {
-		it.set.Genre = genre
 		slots <- struct{}{}
 		wg.Go(func() {
 			defer func() { <-slots }()

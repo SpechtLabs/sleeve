@@ -11,10 +11,13 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
+	"github.com/spechtlabs/sleeve/internal/acousticbrainz"
 	"github.com/spechtlabs/sleeve/internal/acoustid"
 	"github.com/spechtlabs/sleeve/internal/cover"
+	"github.com/spechtlabs/sleeve/internal/listenbrainz"
 	"github.com/spechtlabs/sleeve/internal/match"
 	"github.com/spechtlabs/sleeve/internal/music"
 	"github.com/spechtlabs/sleeve/internal/musicbrainz"
@@ -32,6 +35,8 @@ type Config struct {
 	Workers int
 	// Share sends matches that a person made to AcoustID.
 	Share bool
+	// Details looks genre, tempo and mood up on ListenBrainz and AcousticBrainz.
+	Details bool
 }
 
 // Notifier hears about new music, such as a media server that should scan.
@@ -45,6 +50,8 @@ type Engine struct {
 	MB       *musicbrainz.Client
 	AcoustID *acoustid.Client
 	Covers   *cover.Client
+	Genres   *listenbrainz.Client
+	Sounds   *acousticbrainz.Client
 	Log      *slog.Logger
 	Notify   Notifier
 	Events   *Hub
@@ -52,7 +59,8 @@ type Engine struct {
 	beforeMove func(n int)
 	wake       chan struct{}
 	paused     map[int64]pause // by drop; only the queue uses it
-	nextShare  time.Time       // only the queue uses it
+	lookup     atomic.Pointer[Lookup]
+	nextShare  time.Time // only the queue uses it
 	cfg        Config
 	mu         sync.Mutex // guards the library
 }

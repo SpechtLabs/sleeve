@@ -114,12 +114,16 @@ func (e *Engine) retagged(ctx context.Context, r *rewrite) (string, store.Edit, 
 			return fail(errOutside)
 		}
 	}
-	if err := tags.Edit(out, t.File.Codec, r.set, r.pic); err != nil {
+	set, err := adopt(out, &x)
+	if err != nil {
+		return fail(err)
+	}
+	if err := tags.Edit(out, t.File.Codec, set, r.pic); err != nil {
 		return fail(err)
 	}
 	if now, err := tags.ReadSet(out); err != nil {
 		return fail(err)
-	} else if !sameWords(now, r.set) {
+	} else if !sameWords(now, set) {
 		return fail(errTags)
 	}
 	if sum, _, err := audio.SampleMD5(ctx, out, t.File.Channels); err != nil {
@@ -141,10 +145,35 @@ func (e *Engine) retagged(ctx context.Context, r *rewrite) (string, store.Edit, 
 	return out, x, syncFile(out)
 }
 
+// adopt keeps the tempo and the moods that a file brought along before sleeve
+// knew these tags. The database learns them from the edit.
+func adopt(file string, x *store.Edit) (*tags.Set, error) {
+	if x.Old.BPM == 0 || len(x.Old.Moods) == 0 {
+		now, err := tags.ReadSet(file)
+		if err != nil {
+			return nil, err
+		}
+		if x.Old.BPM == 0 && now.BPM != 0 {
+			x.Old.BPM = now.BPM
+			if x.New.BPM == 0 {
+				x.New.BPM = now.BPM
+			}
+		}
+		if len(x.Old.Moods) == 0 && len(now.Moods) > 0 {
+			x.Old.Moods = now.Moods
+			if len(x.New.Moods) == 0 {
+				x.New.Moods = now.Moods
+			}
+		}
+	}
+	return &x.New, nil
+}
+
 // sameWords compares the tags that a person sees, and the ID.
 func sameWords(a, b *tags.Set) bool {
 	return a.Title == b.Title && a.Artist == b.Artist && a.AlbumArtist == b.AlbumArtist && a.Album == b.Album &&
-		a.Genre == b.Genre && a.Year == b.Year && a.Track == b.Track && a.Disc == b.Disc && a.ID == b.ID
+		a.Genre == b.Genre && a.Year == b.Year && a.Track == b.Track && a.Disc == b.Disc && a.ID == b.ID &&
+		a.BPM == b.BPM && slices.Equal(a.Moods, b.Moods)
 }
 
 // moveRest takes care of what isn't music: an album that moves takes its cover
@@ -382,7 +411,8 @@ func (e *Engine) newCovers(c *store.Change, ts []*store.Track, img []byte) ([]*r
 
 // Song is a song of the library as the page shows it.
 type Song struct {
-	Cover *bool `json:"cover,omitempty"` // missing if sleeve hasn't looked yet
+	Found *Details `json:"found,omitempty"` // what the file lacks and sleeve knows
+	Cover *bool    `json:"cover,omitempty"` // missing if sleeve hasn't looked yet
 	*store.Track
 }
 
@@ -396,10 +426,14 @@ func (e *Engine) Songs(ctx context.Context) ([]Song, error) {
 	if err != nil {
 		return nil, err
 	}
+	found, err := e.details(ctx, all)
+	if err != nil {
+		return nil, err
+	}
 	covers := map[string]bool{} // by folder
 	out := make([]Song, 0, len(all))
 	for _, t := range all {
-		s := Song{Track: t}
+		s := Song{Track: t, Found: found[t.Path]}
 		if !t.Tags.Single() {
 			c, ok := covers[t.Dir]
 			if !ok {

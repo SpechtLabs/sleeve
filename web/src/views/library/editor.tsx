@@ -9,6 +9,7 @@ import {
   changed,
   changeLabel,
   type Draft,
+  detailsOf,
   differences,
   type Field,
   faultNames,
@@ -186,6 +187,8 @@ export interface EditorProps {
   onPickUp: () => void;
   onLink: () => void;
   onNothing: () => void;
+  /** What sleeve found out about the songs. */
+  found?: React.ReactNode;
 }
 
 /** Reads a picture for the server. A drop on the page would be music. */
@@ -254,9 +257,17 @@ export function Editor(props: EditorProps) {
       <p className="t-small quiet break-words">
         {album ? album.dir : "Only the fields you touch are written."}
         <br />
+        {one && detailsOf({ bpm: one.tags.bpm, moods: one.tags.moods }) && (
+          <>
+            {detailsOf({ bpm: one.tags.bpm, moods: one.tags.moods })}
+            <br />
+          </>
+        )}
         {one ? quality(one) : duration(seconds)}, {size(bytes)}
         {props.hidden > 0 && `. ${props.hidden} of them ${props.hidden === 1 ? "isn't" : "aren't"} shown right now`}
       </p>
+
+      {props.found}
 
       <div className="mt-4">
         {fields.map((field) => (

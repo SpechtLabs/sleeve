@@ -10,11 +10,15 @@ const (
 	StepShelve   = "shelve"
 )
 
-const eventLibrary = "library"
+const (
+	eventLibrary = "library"
+	// eventDetails says that sleeve found out more about songs. No file changed.
+	eventDetails = "details"
+)
 
 // Event tells the web page that something changed.
 type Event struct {
-	Kind    string `json:"kind"` // drop, step, inbox, library
+	Kind    string `json:"kind"` // drop, step, inbox, library, details
 	State   string `json:"state,omitempty"`
 	Step    string `json:"step,omitempty"`
 	Message string `json:"message,omitempty"`

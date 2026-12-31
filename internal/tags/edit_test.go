@@ -98,9 +98,9 @@ func TestEditReadsNewerID3(t *testing.T) {
 	add("TIT2", 0, "\x03Old")
 	add("TCOM", 0, "\x03Zoë\x00Ida")
 	add("TXXX", 0, "\x03MusicBrainz Album Id\x00gone")
-	add("TXXX", 0, "\x03Mood\x00Grün")
+	add("TXXX", 0, "\x03Farbe\x00Grün")
 	add("COMM", 0, "\x03eng\x00Für dich")
-	add("TBPM", frameLength, "\x00\x00\x00\x04\x00120")
+	add("TSRC", frameLength, "\x00\x00\x00\x04\x00120")
 	add("PRIV", frameOpaque, "secret")
 	add("APIC", 0, "\x03image/jpeg\x00\x03\x00picture")
 	n := body.Len()
@@ -112,7 +112,7 @@ func TestEditReadsNewerID3(t *testing.T) {
 		}
 		got[f.id] = id3Texts(f.body)
 	}
-	want := map[string]string{"TCOM": "Zoë/Ida", "TXXX": "Mood\x00Grün", "COMM": "\x00Für dich", "TBPM": "120", "APIC": "image/jpeg\x00\x03\x00picture"}
+	want := map[string]string{"TCOM": "Zoë/Ida", "TXXX": "Farbe\x00Grün", "COMM": "\x00Für dich", "TSRC": "120", "APIC": "image/jpeg\x00\x03\x00picture"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("\n got %q\nwant %q", got, want)
 	}

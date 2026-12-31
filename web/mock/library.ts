@@ -1,7 +1,7 @@
 // An invented library that can be changed, so that the Library page can be tried
 // without a sleeve behind it. Names are made the way internal/library makes them,
 // near enough.
-import type { Effect, Linked, Retag, Song, SongTags } from "../src/lib/types.ts";
+import type { Details, Effect, Linked, Retag, Song, SongTags } from "../src/lib/types.ts";
 
 type Row = [artist: string, album: string, year: number, genre: string, codec: string, cover: boolean, songs: string[]];
 
@@ -135,6 +135,32 @@ const pathOf = (tags: SongTags, extension: string) => {
   return `${folder(tags)}/${number}${safe(tags.title)}${extension}`;
 };
 
+/** What the invented archives know, by album artist. */
+const known: Record<string, Details> = {
+  "Vesper Lanes": { bpm: 124, moods: ["danceable", "party"] },
+  "Odile Marrow": { genre: "Dream pop", bpm: 86, moods: ["relaxed", "sad"] },
+  "Wren Okafor": { genre: "Indie", bpm: 101 },
+};
+function foundFor(tags: SongTags, n: number): Details | undefined {
+  const all = known[tags.albumartist.replace(/ \d+$/, "")];
+  if (!all) return undefined;
+  const { genre, bpm, moods } = all;
+  return { genre: tags.genre ? undefined : genre, bpm: bpm && bpm + ((n * 7) % 19), moods };
+}
+
+/** Writes what was found into songs. */
+export function writeDetails(songs: Song[], paths: string[]): { songs: Song[]; effect: Effect } {
+  const chosen = new Set(paths);
+  let count = 0;
+  const next = songs.map((song) => {
+    if (!song.found || !chosen.has(song.path)) return song;
+    count += 1;
+    const { genre, ...rest } = song.found;
+    return { ...song, tags: { ...song.tags, ...rest, ...(genre ? { genre } : {}) }, found: undefined };
+  });
+  return { songs: next, effect: { songs: count, folders: [], paths: [], notes: [] } };
+}
+
 /** Makes a library of a few dozen songs, or of thousands with a copy count. */
 export function makeLibrary(copies = 1): Song[] {
   const songs: Song[] = [];
@@ -146,6 +172,7 @@ export function makeLibrary(copies = 1): Song[] {
       path,
       dir: folder(tags),
       tags,
+      found: foundFor(tags, n),
       codec,
       cover,
       duration,

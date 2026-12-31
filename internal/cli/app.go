@@ -12,9 +12,11 @@ import (
 	humane "github.com/sierrasoftworks/humane-errors-go"
 	"github.com/spf13/cobra"
 
+	"github.com/spechtlabs/sleeve/internal/acousticbrainz"
 	"github.com/spechtlabs/sleeve/internal/acoustid"
 	"github.com/spechtlabs/sleeve/internal/cover"
 	"github.com/spechtlabs/sleeve/internal/engine"
+	"github.com/spechtlabs/sleeve/internal/listenbrainz"
 	"github.com/spechtlabs/sleeve/internal/musicbrainz"
 	"github.com/spechtlabs/sleeve/internal/store"
 )
@@ -80,18 +82,26 @@ func (s *settings) open(ctx context.Context, log *slog.Logger) (*engine.Engine, 
 		_ = db.Close()
 		return nil, nil, humane.New("sharing matches needs both AcoustID keys", "Set $SLEEVE_ACOUSTID_KEY and $SLEEVE_ACOUSTID_USER_KEY, or leave out $SLEEVE_ACOUSTID_SHARE.")
 	}
+	details := false
+	if v := os.Getenv("SLEEVE_DETAILS"); v != "" {
+		if details, err = strconv.ParseBool(v); err != nil {
+			_ = db.Close()
+			return nil, nil, humane.New("$SLEEVE_DETAILS is neither true nor false", "Set it to true to look up genre, tempo and mood, or leave it out.")
+		}
+	}
 	var opts []musicbrainz.Option
 	if s.offline {
 		key = "" // AcoustID without a key answers from memory
 		opts = append(opts, musicbrainz.Offline())
 	}
 	e, err := engine.New(
-		engine.Config{Library: s.library, Work: s.work, Workers: s.workers, Share: share},
+		engine.Config{Library: s.library, Work: s.work, Workers: s.workers, Share: share, Details: details && !s.offline},
 		db, musicbrainz.New(db, agent, opts...), acoustid.New(db, key, user), cover.New(db, agent, s.offline), log,
 	)
 	if err != nil {
 		_ = db.Close()
 		return nil, nil, humane.Wrap(err, "can't use the folders", "The library and the work folder have to be writable and on the same mount.")
 	}
+	e.Genres, e.Sounds = listenbrainz.New(agent), acousticbrainz.New(agent)
 	return e, func() { _ = db.Close() }, nil
 }

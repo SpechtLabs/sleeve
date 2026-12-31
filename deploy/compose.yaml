@@ -12,6 +12,7 @@
 #   SLEEVE_USERS=…             Tailscale logins that may use the page
 #   SLEEVE_ORIGINS=…           the address you open, https://….ts.net
 #   SLEEVE_JELLYFIN_KEY=…      Jellyfin > Dashboard > API keys
+#   SLEEVE_DETAILS=true        to look up genre, tempo and mood
 #   SLEEVE_SONG_IDS=true       if you use Navidrome, so playlists survive new names
 #
 # sleeve can also sign people in itself, with an OpenID Connect provider such as
@@ -53,6 +54,7 @@ services:
       SLEEVE_JELLYFIN_URL: ${SLEEVE_JELLYFIN_URL:-http://host.docker.internal:8096}
       SLEEVE_JELLYFIN_KEY: ${SLEEVE_JELLYFIN_KEY:-}
       SLEEVE_JELLYFIN_PATH: ${SLEEVE_JELLYFIN_PATH:-/data/media/Music}
+      SLEEVE_DETAILS: ${SLEEVE_DETAILS:-}
       SLEEVE_SONG_IDS: ${SLEEVE_SONG_IDS:-}
     read_only: true
     tmpfs:

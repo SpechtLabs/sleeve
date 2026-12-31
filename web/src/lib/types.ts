@@ -6,7 +6,7 @@ export type FileState = "shelved" | "asked" | "attic" | "known" | "undone" | "ne
 export type StepName = "receive" | "check" | "identify" | "shelve";
 
 export interface LiveEvent {
-  kind: "drop" | "step" | "inbox" | "library" | "gaps" | "edit";
+  kind: "drop" | "step" | "inbox" | "library" | "gaps" | "edit" | "details";
   drop?: number;
   state?: string;
   step?: StepName;
@@ -63,10 +63,19 @@ export interface TagSet {
 /** Every tag that a song in the library has. */
 export interface SongTags extends TagSet {
   genre?: string;
+  bpm?: number;
+  moods?: string[];
   tracktotal?: number;
   disctotal?: number;
   recording?: string;
   release?: string;
+}
+
+/** What a song's file lacks and sleeve found out. */
+export interface Details {
+  genre?: string;
+  bpm?: number;
+  moods?: string[];
 }
 
 /** A song of the library. Its path is its name. */
@@ -74,6 +83,7 @@ export interface Song {
   path: string;
   dir: string;
   tags: SongTags;
+  found?: Details;
   codec: string;
   size: number;
   duration: number;
@@ -188,6 +198,8 @@ export interface State {
   gaps: number;
   /** Matches made by hand go to AcoustID. */
   shares?: boolean;
+  /** How far sleeve is with looking up genre, tempo and mood. Missing if it doesn't. */
+  lookup?: { done: number; total: number };
 }
 
 export interface Suggestion {

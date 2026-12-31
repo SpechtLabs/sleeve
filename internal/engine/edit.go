@@ -478,6 +478,8 @@ func describe(rs []*rewrite) []string {
 		{func(s *tags.Set) string { return s.Album }, "Album"},
 		{func(s *tags.Set) string { return s.Year }, "Year"},
 		{func(s *tags.Set) string { return s.Genre }, "Genre"},
+		{func(s *tags.Set) string { return digits(s.BPM) }, "Tempo"},
+		{func(s *tags.Set) string { return strings.Join(s.Moods, ", ") }, "Mood"},
 		{func(s *tags.Set) string { return digits(s.Track) }, "Track"},
 		{func(s *tags.Set) string { return digits(s.Disc) }, "Disc"},
 		{func(s *tags.Set) string { return s.Release }, "MusicBrainz release"},

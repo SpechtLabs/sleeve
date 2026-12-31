@@ -2,13 +2,16 @@ import { describe, expect, it } from "vitest";
 import {
   changed,
   changeLabel,
+  detailsOf,
   differences,
   disagreements,
   faults,
   fieldOf,
+  finds,
   follow,
   move,
   plainName,
+  portions,
   problemOf,
   renumber,
   respell,
@@ -54,6 +57,30 @@ const numbered = (songs: Song[], steps: Retag[]) => {
     .sort((a, b) => (a.track ?? 0) - (b.track ?? 0))
     .map((each) => `${each.track} ${each.title}`);
 };
+
+describe("new details", () => {
+  const a = song({ title: "a" }, { found: { genre: "Dream Pop", bpm: 96, moods: ["relaxed", "sad"] } });
+  const b = song({ title: "b" }, { found: { bpm: 96 } });
+  const c = song({ title: "c" });
+
+  it("are listed per song and summed up for several", () => {
+    expect(detailsOf(a.found ?? {})).toBe("Dream Pop, 96 BPM, relaxed, sad");
+    expect(detailsOf({})).toBe("");
+    expect([...(faults([a, b, c]).get("found") ?? [])]).toEqual([a.path, b.path]);
+    expect(finds([a, b, c])).toEqual([
+      { name: "Genre", songs: 1, values: ["Dream Pop"] },
+      { name: "Tempo", songs: 2, values: ["96 BPM"] },
+      { name: "Mood", songs: 1, values: ["relaxed", "sad"] },
+    ]);
+    expect(finds([a, song({ title: "d" }, { found: { bpm: 140 } })])[1].values).toEqual(["96 to 140 BPM"]);
+    expect(finds([c])).toEqual([]);
+  });
+
+  it("are written in portions", () => {
+    expect(portions([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]]);
+    expect(portions([], 2)).toEqual([]);
+  });
+});
 
 describe("the shelf", () => {
   it("sorts artists without their article, albums by year and singles last", () => {

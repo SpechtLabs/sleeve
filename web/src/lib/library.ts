@@ -1,6 +1,6 @@
 // What the library page knows about songs, without anything it draws.
 import { plural } from "./format";
-import type { Fields, Retag, Song, SongTags } from "./types";
+import type { Details, Fields, Retag, Song, SongTags } from "./types";
 
 export const singles = "Singles";
 
@@ -86,7 +86,7 @@ export function twins(songs: Song[]): { name: string; songs: number }[][] {
     .sort((a, b) => byName(a[0].name, b[0].name));
 }
 
-export type FaultKey = "cover" | "year" | "spelling" | "number" | "stray" | "genre" | "damaged";
+export type FaultKey = "cover" | "year" | "spelling" | "number" | "stray" | "genre" | "damaged" | "found";
 
 export const faultNames: Record<FaultKey, string> = {
   cover: "No cover",
@@ -96,6 +96,7 @@ export const faultNames: Record<FaultKey, string> = {
   stray: "Single that's also on an album",
   genre: "No genre",
   damaged: "Damaged",
+  found: "New details",
 };
 
 /** The songs with something missing or odd, by what it is. */
@@ -123,6 +124,7 @@ export function faults(songs: Song[]): Map<FaultKey, Set<string>> {
     if (spelled.has(tags.albumartist)) add("spelling", song);
     if (!tags.genre) add("genre", song);
     if (song.damaged) add("damaged", song);
+    if (song.found) add("found", song);
     if (isSingle(tags)) {
       if (onAlbums.has(recording(song))) add("stray", song);
     } else if (!tags.track || (places.get(place(song)) ?? 0) > 1) add("number", song);
@@ -251,6 +253,41 @@ export function renumber(songs: Song[]): Retag[] {
     return song.tags.track === track ? [] : [{ songs: [song.path], set: { track } }];
   });
 }
+
+// --- details -----------------------------------------------------------------
+
+/** "Rock, 124 BPM, relaxed, sad": what a song has, or could get. */
+export const detailsOf = ({ genre, bpm, moods }: Details): string =>
+  [genre, bpm && `${bpm} BPM`, ...(moods ?? [])].filter(Boolean).join(", ");
+
+/** What sleeve found for songs, one line per tag, with the commonest values. */
+export function finds(songs: Song[]): { name: string; songs: number; values: string[] }[] {
+  const line = (name: string, valuesIn: (found: Details) => string[]) => {
+    const count = new Map<string, number>();
+    let some = 0;
+    for (const { found } of songs) {
+      const values = found ? valuesIn(found) : [];
+      if (values.length) some += 1;
+      for (const value of values) count.set(value, (count.get(value) ?? 0) + 1);
+    }
+    return { name, songs: some, values: [...count].sort((a, b) => b[1] - a[1]).map(([value]) => value) };
+  };
+  const tempos = songs.flatMap(({ found }) => found?.bpm ?? []).sort((a, b) => a - b);
+  const [slow, fast] = [tempos[0], tempos.at(-1)];
+  return [
+    line("Genre", ({ genre }) => (genre ? [genre] : [])),
+    {
+      name: "Tempo",
+      songs: tempos.length,
+      values: tempos.length ? [slow === fast ? `${slow} BPM` : `${slow} to ${fast} BPM`] : [],
+    },
+    line("Mood", ({ moods }) => moods ?? []),
+  ].filter(({ songs: some }) => some > 0);
+}
+
+/** Cuts a long list into parts that can be written, seen and undone one by one. */
+export const portions = <T>(list: T[], size: number): T[][] =>
+  Array.from({ length: Math.ceil(list.length / size) }, (_, index) => list.slice(index * size, (index + 1) * size));
 
 // --- moving ------------------------------------------------------------------
 

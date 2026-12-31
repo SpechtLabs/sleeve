@@ -8,7 +8,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { Answer, Change, Drop, LiveEvent, Question } from "../src/lib/types.ts";
 import * as data from "./data.ts";
-import { compare, edit, makeLibrary } from "./library.ts";
+import { compare, edit, makeLibrary, writeDetails } from "./library.ts";
 
 const steps = ["receive", "check", "identify", "shelve"] as const;
 
@@ -107,6 +107,7 @@ export function startMock(port: number): Server {
     inbox: questions.length,
     songs: library.length,
     shares: true,
+    lookup: { done: 40, total: 61 },
     atticFiles: attic.length,
     atticBytes: attic.reduce((sum, entry) => sum + entry.size, 0),
     gaps: gaps.filter((gap) => !gap.hidden && (gap.marks ?? []).some((there) => !there)).length,
@@ -300,6 +301,7 @@ export function startMock(port: number): Server {
         );
         done = { songs: next, effect: { songs: dirs.length, folders: [], paths: [], notes: [] } };
       }
+      if (path === "/api/library/details") done = writeDetails(library, body.songs);
       if (typeof done === "string") return fail(409, done);
       if (body.try) return send(200, done.effect);
       for (let n = 1; n <= Math.min(done.effect.songs, 20); n++) {
