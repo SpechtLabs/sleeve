@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.11](https://github.com/SpechtLabs/sleeve/compare/v0.1.10...v0.1.11) (2026-12-31)
+
+
+### Features
+
+* ask less about large mixed drops ([#51](https://github.com/SpechtLabs/sleeve/issues/51)) ([5cf7b37](https://github.com/SpechtLabs/sleeve/commit/5cf7b37acfee232eae05e18c3c27e3e02233a7dc))
+
 ## [0.1.10](https://github.com/SpechtLabs/sleeve/compare/v0.1.9...v0.1.10) (2026-12-31)
 
 
