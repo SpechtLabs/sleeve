@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.12](https://github.com/SpechtLabs/sleeve/compare/v0.1.11...v0.1.12) (2026-12-31)
+
+
+### Features
+
+* move audiobooks to their own folder ([#53](https://github.com/SpechtLabs/sleeve/issues/53)) ([6f58bc8](https://github.com/SpechtLabs/sleeve/commit/6f58bc86b049af4dc6554aa3047fa67d87043c3c))
+
 ## [0.1.11](https://github.com/SpechtLabs/sleeve/compare/v0.1.10...v0.1.11) (2026-12-31)
 
 
