@@ -27,9 +27,18 @@ docker build -f deploy/Dockerfile -t sleeve:local .
 
 Then run `docker compose up -d` next to your `compose.yaml`.
 
-## After a change to `.env`
+## After a change to the settings
 
-Also `docker compose up -d`. A restart alone keeps the old settings.
+| You changed | Run |
+| ----------- | --- |
+| `sleeve.yaml` | `docker compose restart sleeve` |
+| `.env` or `compose.yaml` | `docker compose up -d` |
+
+The other way round, neither command notices the change.
+
+## Move your settings into the file
+
+Until 0.1.9, all settings were in `.env`. That still works. To move them, take the new `compose.yaml` and `sleeve.yaml` from the [repository](https://github.com/SpechtLabs/sleeve/tree/main/deploy), and copy every value over: `SLEEVE_OIDC_ISSUER` is `issuer` under `oidc`, and so on. Then delete it from `.env`, because a variable beats the file. sleeve warns about each one that does, and `docker compose exec sleeve sleeve config` shows where every setting comes from.
 
 ## Check it worked
 

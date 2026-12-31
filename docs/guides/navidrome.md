@@ -40,13 +40,13 @@ If you already have a configuration file, add the lines there. `PID.Track` has t
 
 Songs that sleeve matched to an album carry the number of their track on MusicBrainz, and that's enough. All the others need an ID, for example covers from YouTube.
 
-1. Add this to sleeve's `.env`:
+1. Add this to `sleeve.yaml`:
 
-   ```shell
-   SLEEVE_SONG_IDS=true
+   ```yaml
+   song_ids: true
    ```
 
-2. Run `docker compose up -d`. sleeve writes the ID into the songs that have nothing else to go by, and checks that their audio stays the same. History shows how many there were.
+2. Run `docker compose restart sleeve`. sleeve writes the ID into the songs that have nothing else to go by, and checks that their audio stays the same. History shows how many there were.
 3. Let Navidrome scan once before you rename anything. It has to see the ID under the old name first.
 
 New songs get their ID when sleeve shelves them, so this happens only once.

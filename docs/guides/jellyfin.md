@@ -27,12 +27,12 @@ In Jellyfin, open **Dashboard > Libraries > Add Media Library**:
 
 3. Run `docker compose up -d`.
 
-Two more settings have defaults that may not fit you:
+Two settings in `sleeve.yaml` may not fit you:
 
-| Setting | Default in `compose.yaml` | Change it if |
-| ------- | ------------------------- | ------------ |
-| `SLEEVE_JELLYFIN_URL` | `http://host.docker.internal:8096` | Jellyfin doesn't listen on port 8096 of the same machine |
-| `SLEEVE_JELLYFIN_PATH` | `/data/media/Music` | Jellyfin's container mounts the library somewhere else |
+| Setting | In the example file | Change it if |
+| ------- | ------------------- | ------------ |
+| `jellyfin.url` | `http://host.docker.internal:8096` | Jellyfin doesn't listen on port 8096 of the same machine |
+| `jellyfin.path` | `/data/media/Music` | Jellyfin's container mounts the library somewhere else |
 
 The path matters most. sleeve says "something changed in this folder", and Jellyfin ignores a folder it doesn't know.
 

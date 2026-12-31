@@ -21,7 +21,7 @@ Use the numbers of the user who owns your music in place of `1000:1000`. Keep `d
 
 ## 2. Get the image
 
-Copy [compose.yaml](https://github.com/SpechtLabs/sleeve/blob/main/deploy/compose.yaml) to `/opt/sleeve/`. It names the released image, which exists for Intel, AMD and ARM machines, so there's nothing to build:
+Copy [compose.yaml](https://github.com/SpechtLabs/sleeve/blob/main/deploy/compose.yaml) and [sleeve.yaml](https://github.com/SpechtLabs/sleeve/blob/main/deploy/sleeve.yaml) to `/opt/sleeve/`. The first one names the released image, which exists for Intel, AMD and ARM machines, so there's nothing to build:
 
 ```shell
 docker pull ghcr.io/spechtlabs/sleeve:latest
@@ -29,7 +29,7 @@ docker pull ghcr.io/spechtlabs/sleeve:latest
 
 ## 3. Write the settings
 
-`/opt/sleeve/.env`:
+Everything about you goes into `sleeve.yaml`. Numbers, paths and keys go into `/opt/sleeve/.env`:
 
 ```shell
 SLEEVE_UID=1000
@@ -37,11 +37,10 @@ SLEEVE_GID=1000
 SLEEVE_MEDIA=/srv/media
 SLEEVE_ACOUSTID_KEY=your-key
 SLEEVE_ACOUSTID_USER_KEY=your-other-key
-SLEEVE_JELLYFIN_PATH=/media/Music
 TZ=Europe/Berlin
 ```
 
-With `SLEEVE_MEDIA=/srv/media`, the library is `/srv/media/Music`. `SLEEVE_JELLYFIN_PATH` is the same folder as Jellyfin's own container sees it. [Settings](../reference/settings.md) explains each one.
+With `SLEEVE_MEDIA=/srv/media`, the library is `/srv/media/Music`. `jellyfin.path` in `sleeve.yaml` is the same folder as Jellyfin's own container sees it. [Settings](../reference/settings.md) explains each one.
 
 ## 4. Start it
 

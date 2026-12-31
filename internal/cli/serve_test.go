@@ -14,7 +14,7 @@ func TestServeRefusesAnOddSetting(t *testing.T) {
 	cmd := newServeCommand("test")
 	cmd.SetArgs([]string{"--offline"})
 	cmd.SilenceErrors, cmd.SilenceUsage = true, true
-	if err := cmd.ExecuteContext(t.Context()); err == nil || !strings.Contains(err.Error(), "SLEEVE_SONG_IDS") {
+	if err := cmd.ExecuteContext(t.Context()); err == nil || !strings.Contains(err.Error(), "song_ids") {
 		t.Errorf("error: %v", err)
 	}
 }

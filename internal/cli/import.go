@@ -38,7 +38,7 @@ func runImport(cmd *cobra.Command, s *settings, args []string) error {
 			return humane.Wrap(err, "can't read "+a, "Check the path.")
 		}
 	}
-	e, done, err := s.open(ctx, slog.New(slog.NewTextHandler(cmd.ErrOrStderr(), nil)))
+	e, done, err := s.open(cmd, slog.New(slog.NewTextHandler(cmd.ErrOrStderr(), nil)))
 	if err != nil {
 		return err
 	}
@@ -125,7 +125,7 @@ func newScanCommand(version string) *cobra.Command {
 		Long:  "Reads every file in the library and rebuilds sleeve's index from the tags. Run it after you changed files by hand.",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			e, done, err := s.open(cmd.Context(), slog.New(slog.NewTextHandler(cmd.ErrOrStderr(), nil)))
+			e, done, err := s.open(cmd, slog.New(slog.NewTextHandler(cmd.ErrOrStderr(), nil)))
 			if err != nil {
 				return err
 			}

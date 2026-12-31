@@ -12,13 +12,14 @@ It's off until you switch it on.
 
 ## Switch it on
 
-Add this to `.env`. You need [both AcoustID keys](../reference/settings.md#sleeve-acoustid-key) already:
+You need [both AcoustID keys](../reference/settings.md#sleeve-acoustid-key) already. Then say so in `sleeve.yaml`:
 
-```shell
-SLEEVE_ACOUSTID_SHARE=true
+```yaml
+acoustid:
+  share: true
 ```
 
-Then recreate the container with `docker compose up -d`.
+Restart it with `docker compose restart sleeve`.
 
 ## What is sent
 

@@ -43,14 +43,14 @@ If the console says *some required ports are missing*, the service lists another
 
 ### Tell sleeve about it
 
-In `.env`:
+In `sleeve.yaml`:
 
-```shell
-SLEEVE_USERS=you@example.com
-SLEEVE_ORIGINS=https://sleeve.your-tailnet.ts.net
+```yaml
+users: [you@example.com]
+origins: [https://sleeve.your-tailnet.ts.net]
 ```
 
-`SLEEVE_USERS` is your Tailscale login; separate several with commas. `SLEEVE_ORIGINS` is the address you open, with a port if there is one. Run `docker compose up -d` afterwards. A plain restart doesn't read `.env` again.
+`users` are Tailscale logins. `origins` is the address you open, with a port if there is one. Run `docker compose restart sleeve` afterwards.
 
 Your tailnet's policy has to allow the connection too.
 
@@ -66,19 +66,25 @@ You still need HTTPS in front of sleeve, as above.
    https://sleeve.your-tailnet.ts.net/auth/callback
    ```
 
-2. Put the client into `.env`:
+2. Put the client into `sleeve.yaml`:
 
-   ```shell
-   SLEEVE_ORIGINS=https://sleeve.your-tailnet.ts.net
-   SLEEVE_OIDC_ISSUER=https://idp.your-tailnet.ts.net
-   SLEEVE_OIDC_CLIENT_ID=…
-   SLEEVE_OIDC_CLIENT_SECRET=…
-   SLEEVE_OIDC_GROUPS=sleeve-users
+   ```yaml
+   origins: [https://sleeve.your-tailnet.ts.net]
+   oidc:
+     issuer: https://idp.your-tailnet.ts.net
+     client_id: your-client-id
+     groups: [sleeve-users]
    ```
 
-3. Run `docker compose up -d`.
+3. Put its secret into `.env`:
 
-`SLEEVE_OIDC_GROUPS` lets in everybody whose token lists one of these names under `groups`. If your provider has no groups, name the people in `SLEEVE_USERS` instead, by their email address or user name. You need at least one of the two; both together work as well.
+   ```shell
+   SLEEVE_OIDC_CLIENT_SECRET=…
+   ```
+
+4. Run `docker compose up -d --force-recreate sleeve`.
+
+`oidc.groups` lets in everybody whose token lists one of these names under `groups`. If your provider has no groups, name the people under `users` instead, by their email address or user name. You need at least one of the two; both together work as well.
 
 tsidp takes groups from your tailnet's policy. This grant puts one into the tokens of `group:family`:
 
@@ -101,9 +107,9 @@ A sign-in lasts 30 days in that browser. If you take somebody out of the group, 
 
 Any reverse proxy with a login works, for example Caddy or Traefik with an authentication service.
 
-- Let the proxy require the login for every path, and leave `SLEEVE_USERS` empty.
-- Or let it set `Tailscale-User-Login` to the name of the person, and always overwrite what the client sent. sleeve then checks `SLEEVE_USERS`.
-- Set `SLEEVE_ORIGINS` to the public address if the proxy changes the `Host` header.
+- Let the proxy require the login for every path, and leave `users` empty.
+- Or let it set `Tailscale-User-Login` to the name of the person, and always overwrite what the client sent. sleeve then checks `users`.
+- Set `origins` to the public address if the proxy changes the `Host` header.
 - Allow large uploads and don't buffer them. A CD in one file is 400 MB.
 - Don't buffer responses under `/api/events`. That's how the page stays current.
 
@@ -115,4 +121,4 @@ Open the address. The bottom left says **Connected. All quiet.** Ask sleeve dire
 curl -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8337/api/state
 ```
 
-With `SLEEVE_USERS` set, that prints `403`. With a sign-in, it prints `401`.
+With `users` set, that prints `403`. With a sign-in, it prints `401`.

@@ -1,12 +1,10 @@
 package cli
 
 import (
-	"context"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"runtime"
-	"strconv"
 	"strings"
 
 	humane "github.com/sierrasoftworks/humane-errors-go"
@@ -32,62 +30,61 @@ func userAgent(version string) string {
 
 // settings are shared by every command that touches the library.
 type settings struct {
-	library string
-	work    string
-	data    string
+	*config
 	version string
-	workers int
 	offline bool
-}
-
-func env(name, fallback string) string {
-	if v := os.Getenv(name); v != "" {
-		return v
-	}
-	return fallback
 }
 
 func (s *settings) flags(cmd *cobra.Command) {
 	f := cmd.Flags()
-	f.StringVar(&s.library, "library", env("SLEEVE_LIBRARY", ""), "the music folder that Jellyfin reads ($SLEEVE_LIBRARY)")
-	f.StringVar(&s.work, "work", env("SLEEVE_WORK", ""), "sleeve's own folder, on the same mount as the library ($SLEEVE_WORK)")
-	f.StringVar(&s.data, "data", env("SLEEVE_DATA", ""), "folder for the database ($SLEEVE_DATA)")
-	f.IntVar(&s.workers, "workers", max(1, runtime.NumCPU()/2), "files to check at the same time")
+	f.String("config", "", "file with the settings ($SLEEVE_CONFIG, or else "+configFile+")")
+	f.String(keyLibrary, "", "the music folder that Jellyfin reads ($SLEEVE_LIBRARY)")
+	f.String(keyWork, "", "sleeve's own folder, on the same mount as the library ($SLEEVE_WORK)")
+	f.String(keyData, "", "folder for the database ($SLEEVE_DATA)")
+	f.Int(keyWorkers, max(1, runtime.NumCPU()/2), "files to check at the same time ($SLEEVE_WORKERS)")
 	f.BoolVar(&s.offline, "offline", false, "use remembered answers only and send nothing over the network")
 }
 
-// open starts the engine. The returned function closes the database.
-func (s *settings) open(ctx context.Context, log *slog.Logger) (*engine.Engine, func(), error) {
-	for _, x := range []struct{ value, flag, variable string }{{s.library, "--library", "SLEEVE_LIBRARY"}, {s.work, "--work", "SLEEVE_WORK"}, {s.data, "--data", "SLEEVE_DATA"}} {
-		if x.value == "" {
-			return nil, nil, humane.New("a folder is missing", "Set "+x.flag+" or $"+x.variable+".")
-		}
-	}
-	if err := os.MkdirAll(s.data, 0o750); err != nil {
-		return nil, nil, humane.Wrap(err, "can't create the data folder", "Check that "+s.data+" is writable.")
-	}
-	db, err := store.Open(ctx, filepath.Join(s.data, "sleeve.db"))
+// open reads the settings and starts the engine. The returned function closes
+// the database.
+func (s *settings) open(cmd *cobra.Command, log *slog.Logger) (*engine.Engine, func(), error) {
+	c, err := loadConfig(cmd)
 	if err != nil {
-		return nil, nil, humane.Wrap(err, "can't open the database", "Check that "+s.data+" is writable and on a local disk.")
+		return nil, nil, err
 	}
-	agent, key := env("SLEEVE_USER_AGENT", userAgent(s.version)), os.Getenv("SLEEVE_ACOUSTID_KEY")
-	user, share, err := os.Getenv("SLEEVE_ACOUSTID_USER_KEY"), false, error(nil)
-	if v := os.Getenv("SLEEVE_ACOUSTID_SHARE"); v != "" {
-		if share, err = strconv.ParseBool(v); err != nil {
-			_ = db.Close()
-			return nil, nil, humane.New("$SLEEVE_ACOUSTID_SHARE is neither true nor false", "Set it to true to share the matches you make by hand, or leave it out.")
+	s.config = c
+	c.overruled(log)
+	for _, key := range []string{keyLibrary, keyWork, keyData} {
+		if c.text(key) == "" {
+			return nil, nil, humane.New("a folder is missing: "+key, "Set it in the settings file, with --"+key+" or with $"+variable(key)+".")
 		}
 	}
+	share, err := c.yes(keyShare)
+	if err != nil {
+		return nil, nil, err
+	}
+	details, err := c.yes(keyDetails)
+	if err != nil {
+		return nil, nil, err
+	}
+	workers, err := c.workers()
+	if err != nil {
+		return nil, nil, err
+	}
+	key, user := c.text(keyAcoustID), c.text(keyAcoustIDUser)
 	if share = share && !s.offline; share && (key == "" || user == "") {
-		_ = db.Close()
-		return nil, nil, humane.New("sharing matches needs both AcoustID keys", "Set $SLEEVE_ACOUSTID_KEY and $SLEEVE_ACOUSTID_USER_KEY, or leave out $SLEEVE_ACOUSTID_SHARE.")
+		return nil, nil, humane.New("sharing matches needs both AcoustID keys", "Set $SLEEVE_ACOUSTID_KEY and $SLEEVE_ACOUSTID_USER_KEY, or switch off "+keyShare+" in "+c.origin(keyShare)+".")
 	}
-	details := false
-	if v := os.Getenv("SLEEVE_DETAILS"); v != "" {
-		if details, err = strconv.ParseBool(v); err != nil {
-			_ = db.Close()
-			return nil, nil, humane.New("$SLEEVE_DETAILS is neither true nor false", "Set it to true to look up genre, tempo and mood, or leave it out.")
-		}
+	agent, data := c.text(keyUserAgent), c.text(keyData)
+	if agent == "" {
+		agent = userAgent(s.version)
+	}
+	if err := os.MkdirAll(data, 0o750); err != nil {
+		return nil, nil, humane.Wrap(err, "can't create the data folder", "Check that "+data+" is writable.")
+	}
+	db, err := store.Open(cmd.Context(), filepath.Join(data, "sleeve.db"))
+	if err != nil {
+		return nil, nil, humane.Wrap(err, "can't open the database", "Check that "+data+" is writable and on a local disk.")
 	}
 	var opts []musicbrainz.Option
 	if s.offline {
@@ -95,7 +92,7 @@ func (s *settings) open(ctx context.Context, log *slog.Logger) (*engine.Engine, 
 		opts = append(opts, musicbrainz.Offline())
 	}
 	e, err := engine.New(
-		engine.Config{Library: s.library, Work: s.work, Workers: s.workers, Share: share, Details: details && !s.offline},
+		engine.Config{Library: c.text(keyLibrary), Work: c.text(keyWork), Workers: workers, Share: share, Details: details && !s.offline},
 		db, musicbrainz.New(db, agent, opts...), acoustid.New(db, key, user), cover.New(db, agent, s.offline), log,
 	)
 	if err != nil {
