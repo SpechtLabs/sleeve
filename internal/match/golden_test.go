@@ -251,6 +251,8 @@ func compare(ctx context.Context, t *testing.T, m *match.Matcher, ds []*match.De
 			if verdict, note = "same", d.Kept.Path; e.Outcome != "duplicate" {
 				verdict = "WRONG duplicate"
 			}
+		case match.Tagged:
+			verdict, note = "filed by its tags", d.File.Tags.Album
 		case match.Album, match.Single:
 			var set *tags.Set
 			if d.Kind == match.Album {

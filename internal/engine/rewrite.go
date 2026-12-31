@@ -128,7 +128,7 @@ func (e *Engine) retagged(ctx context.Context, r *rewrite) (string, store.Edit, 
 	}
 	if sum, _, err := audio.SampleMD5(ctx, out, t.File.Channels); err != nil {
 		return fail(fmt.Errorf("verify: %w", err))
-	} else if sum != t.File.SampleMD5 {
+	} else if sum != t.File.SampleMD5 && !untouched(t.File.Codec, from, out) {
 		return fail(errChanged)
 	}
 	if err := os.Chmod(out, 0o644); err != nil { //nolint:gosec // the media server runs as another user

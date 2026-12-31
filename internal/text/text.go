@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"golang.org/x/text/unicode/norm"
 )
@@ -153,4 +154,20 @@ func mix(s string) string {
 		return ""
 	}
 	return Key(mixFiller.ReplaceAllString(m[1], ""))
+}
+
+// Repair undoes a common accident: UTF-8 that a program read as Latin-1, so
+// that "ä" became "Ã¤".
+func Repair(s string) string {
+	raw := make([]byte, 0, len(s))
+	for _, r := range norm.NFC.String(s) {
+		if r > 0xff {
+			return s
+		}
+		raw = append(raw, byte(r&0xff))
+	}
+	if out := string(raw); out != s && utf8.Valid(raw) {
+		return out
+	}
+	return s
 }

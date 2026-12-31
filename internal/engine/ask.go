@@ -514,6 +514,12 @@ func (e *Engine) answerTags(ctx context.Context, d *store.Drop, a *Answer, rows 
 		}
 		return nil
 	}
+	return e.albumByTags(ctx, d, a, items)
+}
+
+// albumByTags shelves an album that MusicBrainz doesn't have. The caller holds
+// the lock.
+func (e *Engine) albumByTags(ctx context.Context, d *store.Drop, a *Answer, items []*item) error {
 	number(items, a)
 	for _, it := range items {
 		it.set = e.spell(ctx, it.set)
@@ -527,6 +533,27 @@ func (e *Engine) answerTags(ctx context.Context, d *store.Drop, a *Answer, rows 
 		return fmt.Errorf("%w: %s is already in the library", ErrAnswer, dir)
 	}
 	return e.shelve(ctx, &store.Change{Kind: KindAdded, DropID: d.ID, Evidence: items[0].evidence}, items, nil)
+}
+
+// tagged files an album under its own tags. If the library has an album of
+// that name already, a person decides.
+func (e *Engine) tagged(ctx context.Context, d *store.Drop, g *match.Group, ds []*match.Decision, row map[*music.File]*store.File) error {
+	items := make([]*item, 0, len(ds))
+	for _, x := range ds {
+		t := x.File.Tags
+		set := &tags.Set{Title: library.Text(t.Title), Artist: library.Text(t.Artist), Year: t.Year()}
+		items = append(items, &item{row: row[x.File], file: x.File, set: set, evidence: x.Evidence})
+	}
+	e.mu.Lock()
+	err := e.albumByTags(ctx, d, &Answer{Album: g.Album, Artist: g.Artist}, items)
+	e.mu.Unlock()
+	if errors.Is(err, ErrAnswer) {
+		for _, x := range ds {
+			x.Why = match.WhyNoCandidate
+		}
+		return e.askGroup(ctx, d, g, ds, row)
+	}
+	return e.orAsk(ctx, d, items, err)
 }
 
 // number turns loose tags into an album: one artist, discs and track numbers

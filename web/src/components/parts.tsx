@@ -301,3 +301,22 @@ export function Modal({ open, onClose, title, alert, children }: ModalProps) {
     </Base.Root>
   );
 }
+
+/** A checkbox for a group, half ticked when only some of it is. */
+export function Half({
+  all,
+  some,
+  label,
+  onChange,
+}: {
+  all: boolean;
+  some: boolean;
+  label: string;
+  onChange: () => void;
+}) {
+  const box = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (box.current) box.current.indeterminate = some && !all;
+  }, [some, all]);
+  return <input ref={box} type="checkbox" className="check" aria-label={label} checked={all} onChange={onChange} />;
+}

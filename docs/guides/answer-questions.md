@@ -59,4 +59,10 @@ Songs from the same drop that have a suggestion for artist and title form one gr
 
 <kbd>X</kbd> moves the files to the attic. <kbd>Z</kbd> brings the question back.
 
+For many at once, such as the film clips in somebody's old downloads folder, press <kbd>S</kbd> or **Select several**. The queue then shows a box in front of every case, sorted by drop, and one in front of the drop itself. Each case you set aside is an entry of its own in History.
+
+## Check all again
+
+sleeve asks about a file once, with what it knew then. After an update that recognizes more, or after you added an album to MusicBrainz, **Check all again** looks everything in the inbox up once more. What's clear by now goes into the library, and the rest comes back as a question. MusicBrainz allows one request per second, so a full inbox takes a while.
+
 The [reference](../reference/questions.md) lists every question with its reasons and answers.

@@ -82,6 +82,9 @@ func New(cache Cache, key, user string, opts ...Option) *Client {
 	return c
 }
 
+// Asks says whether the client can ask AcoustID, or only knows old answers.
+func (c *Client) Asks() bool { return !c.offline }
+
 // CacheKey names the stored answer for a file.
 func CacheKey(sha string) string { return "acoustid/" + sha }
 

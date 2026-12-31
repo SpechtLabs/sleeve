@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -272,6 +273,21 @@ func (e *Engine) Retry(ctx context.Context, id int64) error {
 	return nil
 }
 
+// Again identifies everything in the inbox once more. It helps after an update
+// that recognizes more, or once MusicBrainz knows an album. What's still unclear
+// comes back as a question. It returns the number of files.
+func (e *Engine) Again(ctx context.Context) (int, error) {
+	e.mu.Lock()
+	n, err := e.DB.Reopen(ctx)
+	e.mu.Unlock()
+	if err != nil {
+		return 0, fmt.Errorf("empty the inbox: %w", err)
+	}
+	e.Events.Send(Event{Kind: "inbox"})
+	e.Wake()
+	return n, nil
+}
+
 func (e *Engine) setDrop(ctx context.Context, d *store.Drop) error {
 	if err := e.DB.SetDrop(ctx, d); err != nil {
 		return err
@@ -285,11 +301,13 @@ func (e *Engine) process(ctx context.Context, d *store.Drop) error {
 	if err != nil {
 		return err
 	}
+	// What was put aside must not count as the better copy of what's left.
+	rows = slices.DeleteFunc(rows, func(r *store.File) bool { return r.State == store.FileAttic || r.State == store.FileUndone })
 	files, err := e.check(ctx, d, rows)
 	if err != nil {
 		return err
 	}
-	m := &match.Matcher{MB: e.MB}
+	m := &match.Matcher{MB: e.MB, Name: d.Name, Asked: e.AcoustID.Asks()}
 	if m.Hits, err = e.listen(ctx, d, files); err != nil {
 		return err
 	}

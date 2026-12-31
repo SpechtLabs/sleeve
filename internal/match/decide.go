@@ -21,11 +21,12 @@ import (
 // Kind says what happens to a file.
 type Kind string
 
-// The outcomes. Only Album and Single put a file into the library without a
-// person.
+// The outcomes. Only Album, Single and Tagged put a file into the library
+// without a person.
 const (
 	Album     Kind = "album"     // belongs to a track of a release
 	Single    Kind = "single"    // a known recording without its album
+	Tagged    Kind = "tagged"    // an album that only its own tags describe
 	Duplicate Kind = "duplicate" // a better copy exists in the same drop
 	Ask       Kind = "ask"       // a person has to decide
 )
@@ -46,6 +47,9 @@ const (
 	sameSongSound  = 0.93 // two files without a common album
 	missingSecs    = 8
 	surelyHeard    = 0.9
+	clearlyHeard   = 0.93 // enough for a song with a few seconds more or less
+	looseSecs      = 8
+	looseShare     = 0.04 // of the length
 )
 
 // Decision is what sleeve decided about one file, and why.
@@ -67,6 +71,13 @@ type Decision struct {
 // Decide settles every file of a drop.
 func (m *Matcher) Decide(ctx context.Context, files []*music.File) ([]*Decision, error) {
 	groups, singles := Groups(files)
+	byName, singles, err := m.named(ctx, singles)
+	if err != nil {
+		return nil, err
+	}
+	if byName != nil {
+		groups = append(groups, byName)
+	}
 	piled, singles, err := m.pile(ctx, singles)
 	if err != nil {
 		return nil, err
@@ -169,20 +180,15 @@ func sameDisc(a, b *Candidate) bool {
 func (m *Matcher) settle(g *Group, cs []*Candidate, all map[*music.File]*Decision) {
 	files := g.Files()
 	if len(cs) == 0 || cs[0].OK == 0 {
-		for _, f := range files {
-			all[f] = &Decision{File: f, Group: g, Kind: Ask, Why: WhyNoCandidate, Candidates: cs}
-			if g.Album == "" || g.Loose && len(files) == 1 {
-				if d := m.single(f); d.Kind == Single {
-					all[f] = d
-				}
-			}
-		}
+		m.unmatched(g, cs, all)
 		return
 	}
 	c := cs[0]
 	n := float64(len(files))
 	share, heard, layout := float64(c.OK)/n, float64(c.Acoustic)/n, c.TOC == len(g.Units)
 	named := layout || text.Similarity(c.Release.Title, anyBrackets.ReplaceAllString(g.Album, "")) >= 0.6
+	// Every song by its sound and to the second: then the title may be longer.
+	named = named || share == 1 && heard == 1 && len(files) >= 5 && c.Tracks == len(files) && c.Seconds < 0.5
 	sure := share == 1 && named && (layout || c.Tracks == len(files) && heard >= 0.7)
 	good := sure || share >= 0.6 && named && (heard >= 0.5 || layout || c.Seconds < 1.5)
 	evidence := c.evidence(len(files), layout, named)
@@ -201,6 +207,28 @@ func (m *Matcher) settle(g *Group, cs []*Candidate, all map[*music.File]*Decisio
 				}
 			case good:
 				d.Why = WhyOddTrack
+			}
+		}
+	}
+}
+
+// unmatched decides about an album that no release fits. Complete tags are
+// enough if nobody else knows the songs.
+func (m *Matcher) unmatched(g *Group, cs []*Candidate, all map[*music.File]*Decision) {
+	files := g.Files()
+	if g.complete() && m.unheard(files) {
+		for _, f := range files {
+			all[f] = &Decision{File: f, Group: g, Kind: Tagged, Evidence: []string{
+				"Neither MusicBrainz nor AcoustID knows this album", "The tags are complete, from the first track to the last",
+			}}
+		}
+		return
+	}
+	for _, f := range files {
+		all[f] = &Decision{File: f, Group: g, Kind: Ask, Why: WhyNoCandidate, Candidates: cs}
+		if g.Album == "" || g.Loose && len(files) == 1 {
+			if d := m.single(f); d.Kind == Single {
+				all[f] = d
 			}
 		}
 	}
@@ -251,8 +279,8 @@ func (m *Matcher) single(f *music.File) *Decision {
 	words := text.Key(f.Tags.Artist + " " + f.Tags.Title + " " + name)
 	titles := text.Key(name + " " + f.Tags.Title)
 	var near []acoustid.Hit
-	var best *acoustid.Hit
-	gap := math.Inf(1)
+	var best, loose *acoustid.Hit
+	gap, looseGap := math.Inf(1), math.Inf(1)
 	for _, h := range m.Hits[f.SHA256] {
 		if h.Title == "" {
 			continue
@@ -261,15 +289,26 @@ func (m *Matcher) single(f *music.File) *Decision {
 		if h.Duration > 0 {
 			diff = abs(f.Duration - h.Duration)
 		}
-		if h.Score >= surelyHeard && diff <= sameLengthSecs && names(h, words) && strings.Contains(titles, text.Core(h.Title)) &&
-			text.SameVersion(name, h.Title, "edit", "cover") && !coverOf(h, name) {
+		agrees := h.Score >= surelyHeard && names(h, words) && strings.Contains(titles, text.Core(h.Title)) &&
+			text.SameVersion(name, h.Title, "edit", "cover") && !coverOf(h, name)
+		if agrees && diff <= sameLengthSecs {
 			if diff < gap {
 				hit := h
 				best, gap = &hit, diff
 			}
 			continue
 		}
+		// The sound of a video starts or ends a little later than the record.
+		if agrees && h.Score >= clearlyHeard && diff <= min(looseSecs, looseShare*f.Duration) && diff < looseGap {
+			hit := h
+			loose, looseGap = &hit, diff
+		}
 		near = append(near, h)
+	}
+	if best == nil && loose != nil {
+		return &Decision{File: f, Kind: Single, Recording: loose, Evidence: []string{
+			fmt.Sprintf("AcoustID is %.0f%% sure", loose.Score*100), fmt.Sprintf("Artist and title agree, the length differs by %.0f s", looseGap),
+		}}
 	}
 	if best != nil {
 		return &Decision{File: f, Kind: Single, Recording: best, Evidence: []string{
@@ -288,9 +327,21 @@ func (m *Matcher) single(f *music.File) *Decision {
 
 func names(h acoustid.Hit, words string) bool {
 	return slices.ContainsFunc(h.Artists, func(a string) bool {
-		k := text.Key(a)
-		return len([]rune(k)) > 2 && strings.Contains(words, k)
+		return slices.ContainsFunc(spellings(a), func(s string) bool {
+			k := text.Key(s)
+			return len([]rune(k)) > 2 && strings.Contains(words, k)
+		})
 	})
+}
+
+// spellings returns an artist the way file names have it: "P!nk" as "Pink",
+// and "Somebody & The Band" without the band.
+func spellings(artist string) []string {
+	out := []string{artist, strings.ReplaceAll(artist, "!", "i")}
+	if lead, _, ok := strings.Cut(artist, " & "); ok && len([]rune(text.Key(lead))) >= 8 {
+		out = append(out, lead)
+	}
+	return out
 }
 
 // coverOf notices "Famous Band - Song (cover by Somebody)": AcoustID then may

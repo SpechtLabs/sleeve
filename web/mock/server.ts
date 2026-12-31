@@ -428,6 +428,11 @@ export function startMock(port: number): Server {
       emit({ kind: "drop", drop: drop.id, state: drop.state });
       return send(204);
     }
+    if (path === "/api/inbox/again" && method === "POST") {
+      const waiting = questions.reduce((sum, item) => sum + (item.body.files?.length ?? 0), 0);
+      emit({ kind: "inbox" });
+      return send(200, { files: waiting });
+    }
     if (inboxMatch) {
       const question = questions.find((item) => item.id === Number(inboxMatch[1]));
       if (!question) return fail(409, "This one was settled a moment ago.");

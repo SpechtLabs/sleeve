@@ -26,6 +26,16 @@ var (
 	coverName = regexp.MustCompile(`(?i)^(cover|folder|front)\.(jpe?g|png|webp)$`)
 )
 
+// untouched compares an MP3 with its tagged copy byte by byte, for the few that
+// a decoder reads differently as soon as the tag has another size.
+func untouched(codec, from, out string) bool {
+	if codec != "mp3" {
+		return false
+	}
+	same, err := audio.SameFrames(from, out)
+	return err == nil && same
+}
+
 // errChanged stops a file whose audio isn't the same after tagging.
 var errChanged = errors.New("the audio changed while the tags were written")
 
@@ -63,6 +73,8 @@ func ext(f *music.File) (extension string, rewrap []string) {
 		return ".opus", nil
 	case "vorbis":
 		return ".ogg", nil
+	case "wmav1", "wmav2", "wmapro":
+		return ".wma", nil
 	case "aac", "alac":
 		if have != ".m4a" && have != ".mp4" && have != ".m4b" {
 			return ".m4a", []string{"-c:a", "copy"}
@@ -118,7 +130,10 @@ func (e *Engine) build(ctx context.Context, it *item, img []byte) (string, error
 		return fail(fmt.Errorf("verify %s: %w", it.row.Path, err))
 	}
 	if sum != it.file.SampleMD5 {
-		return fail(&fileError{fmt.Errorf("%s: %w", it.row.Path, errChanged)})
+		if !untouched(it.file.Codec, it.file.Disk, out) {
+			return fail(&fileError{fmt.Errorf("%s: %w", it.row.Path, errChanged)})
+		}
+		it.file.SampleMD5 = sum // what the file in the library decodes to
 	}
 	if err := os.Chmod(out, 0o644); err != nil { //nolint:gosec // the media server runs as another user
 		return fail(fmt.Errorf("set permissions: %w", err))

@@ -111,6 +111,13 @@ export function leftOut(group: Case, questions: Question[]): Question[] {
   );
 }
 
+/** The questions drop by drop, in the order in which their first one came. */
+export function byDrop(questions: Question[]): [number, Question[]][] {
+  const drops = new Map<number, Question[]>();
+  for (const question of questions) drops.set(question.drop, [...(drops.get(question.drop) ?? []), question]);
+  return [...drops];
+}
+
 // --- candidates ------------------------------------------------------------
 
 /** A length counts as different from this many seconds on. */

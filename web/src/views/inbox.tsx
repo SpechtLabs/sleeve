@@ -2,15 +2,17 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Empty, Note, Skeleton, Spine } from "@/components/parts";
 import { inChord, typing } from "@/lib/chord";
+import { send } from "@/lib/client";
 import { plural } from "@/lib/format";
 import { splitTitle } from "@/lib/history";
 import { type Case, casesOf, findCase, headings, kindOf } from "@/lib/inbox";
 import { useLive, useLoad } from "@/lib/live";
 import type { Rule } from "@/lib/types";
 import { type CaseKeys, CaseView } from "@/views/cases";
+import { Pick } from "@/views/pick";
 
 function ask(item: Case): string {
   return item.group ? `Accept these ${item.questions.length} together?` : headings[kindOf(item.questions[0])];
@@ -22,6 +24,8 @@ export function InboxView() {
   const { questions, questionsError, reloadQuestions, reload, state, say, rev } = useLive();
   const rules = useLoad<Rule[] | null>("/api/rules", rev.inbox);
   const keys = useRef<CaseKeys>({});
+  const [picking, setPicking] = useState(false);
+  const [asking, setAsking] = useState(false);
 
   const cases = useMemo(() => casesOf(questions ?? []), [questions]);
   const current = useMemo(() => findCase(cases, questions ?? [], key), [cases, questions, key]);
@@ -39,6 +43,20 @@ export function InboxView() {
     reload();
   };
 
+  const again = async () => {
+    setAsking(true);
+    try {
+      const { files } = await send<{ files: number }>("POST", "/api/inbox/again");
+      say(files ? `Checking ${plural(files, "file")} again. What's still unclear comes back here` : "Nothing to check");
+      go(undefined);
+      reloadQuestions();
+      reload();
+    } catch (cause) {
+      say(cause instanceof Error ? cause.message : "That didn't work");
+    }
+    setAsking(false);
+  };
+
   useEffect(() => {
     const down = (event: KeyboardEvent) => {
       if (
@@ -52,7 +70,10 @@ export function InboxView() {
         return;
       const onControl = event.target instanceof HTMLButtonElement || event.target instanceof HTMLAnchorElement;
       const pressed = event.key.toLowerCase();
-      if (pressed === "j" && cases[index + 1]) go(cases[index + 1]);
+      if (pressed === "s") setPicking(!picking);
+      else if (pressed === "escape" && picking) setPicking(false);
+      else if (picking) return;
+      else if (pressed === "j" && cases[index + 1]) go(cases[index + 1]);
       else if (pressed === "k" && index > 0) go(cases[index - 1]);
       else if (["1", "2", "3"].includes(pressed)) keys.current.pick?.(Number(pressed) - 1);
       else if (pressed === "enter" && !onControl) keys.current.primary?.();
@@ -68,6 +89,22 @@ export function InboxView() {
 
   if (!questions && questionsError) return <Note kind="bad" title={questionsError} />;
   if (!questions) return <Skeleton label="Looking into the inbox" />;
+
+  const busy = (state?.drops ?? []).filter((drop) => drop.state === "waiting" || drop.state === "working").length;
+  if (!cases.length && busy) {
+    return (
+      <Empty title="Nothing is waiting for you yet">
+        <p className="lede">
+          sleeve is still checking {plural(busy, "drop")}. What it can't settle on its own comes here.
+        </p>
+        <p>
+          <Link className="btn" href="/">
+            Watch it work
+          </Link>
+        </p>
+      </Empty>
+    );
+  }
 
   if (!cases.length) {
     return (
@@ -95,40 +132,69 @@ export function InboxView() {
   return (
     <div className={hasCase ? "inbox has-case" : "inbox"}>
       <div className="queue-col">
-        <div className="page-head mb-4">
-          <h2 className="t-head">{cases.length} waiting for you</h2>
-          <p className="t-small quiet">
-            Oldest first. <kbd>J</kbd> <kbd>K</kbd> to move.{" "}
-            {(rules.data?.length ?? 0) > 0 ? (
-              <>
-                <Link className="link" href="/inbox/rules">
-                  {plural(rules.data?.length ?? 0, "rule")}
-                </Link>{" "}
-                {rules.data?.length === 1 ? "is" : "are"} answering for you.
-              </>
-            ) : null}
-          </p>
-        </div>
-        <nav className="queue" aria-label="Waiting for you">
-          {cases.map((item) => {
-            const first = item.questions[0];
-            const { who, what } = splitTitle(first.title);
-            const drop = drops.get(item.drop);
-            return (
-              <Spine
-                key={item.key}
-                href={`/inbox?case=${item.key}`}
-                seed={first.title}
-                cover={first.body.files?.[0] ? `/api/cover?file=${first.body.files[0].id}` : undefined}
-                who={item.group ? (drop?.name ?? "One drop") : who || what}
-                what={item.group ? `${plural(item.questions.length, "file")} with a suggestion` : who ? what : ""}
-                sub={ask(item)}
-                ask
-                current={item.key === current?.key}
-              />
-            );
-          })}
-        </nav>
+        {picking ? (
+          <Pick
+            questions={questions}
+            drops={drops}
+            current={key ?? undefined}
+            onEnd={() => setPicking(false)}
+            onDone={(said) => {
+              setPicking(false);
+              done(said);
+            }}
+          />
+        ) : (
+          <>
+            <div className="page-head mb-4">
+              <h2 className="t-head">{cases.length} waiting for you</h2>
+              <p className="t-small quiet">
+                Oldest first. <kbd>J</kbd> <kbd>K</kbd> to move.{" "}
+                {(rules.data?.length ?? 0) > 0 ? (
+                  <>
+                    <Link className="link" href="/inbox/rules">
+                      {plural(rules.data?.length ?? 0, "rule")}
+                    </Link>{" "}
+                    {rules.data?.length === 1 ? "is" : "are"} answering for you.
+                  </>
+                ) : null}
+              </p>
+              <p className="queue-tools t-small">
+                <button type="button" className="link" onClick={() => setPicking(true)}>
+                  Select several <kbd>S</kbd>
+                </button>
+                <button
+                  type="button"
+                  className="link"
+                  disabled={asking}
+                  onClick={again}
+                  title="Look everything up once more, for example after an update"
+                >
+                  Check all again
+                </button>
+              </p>
+            </div>
+            <nav className="queue" aria-label="Waiting for you">
+              {cases.map((item) => {
+                const first = item.questions[0];
+                const { who, what } = splitTitle(first.title);
+                const drop = drops.get(item.drop);
+                return (
+                  <Spine
+                    key={item.key}
+                    href={`/inbox?case=${item.key}`}
+                    seed={first.title}
+                    cover={first.body.files?.[0] ? `/api/cover?file=${first.body.files[0].id}` : undefined}
+                    who={item.group ? (drop?.name ?? "One drop") : who || what}
+                    what={item.group ? `${plural(item.questions.length, "file")} with a suggestion` : who ? what : ""}
+                    sub={ask(item)}
+                    ask
+                    current={item.key === current?.key}
+                  />
+                );
+              })}
+            </nav>
+          </>
+        )}
       </div>
       <article className="case" aria-live="polite">
         <Link className="link back" href="/inbox" scroll={false}>

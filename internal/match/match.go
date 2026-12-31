@@ -75,6 +75,11 @@ type Matcher struct {
 	MB *musicbrainz.Client
 	// Hits holds what AcoustID said, by SHA-256.
 	Hits map[string][]acoustid.Hit
+	// Asked says that AcoustID was asked about every file. Only then does no
+	// hit mean that it doesn't know the song.
+	Asked bool
+	// Name is what the drop is called: mostly the folder it came from.
+	Name string
 }
 
 // heard returns the recordings that AcoustID is reasonably sure about.

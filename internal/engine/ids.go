@@ -33,7 +33,7 @@ func (e *Engine) GiveIDs(ctx context.Context) (int, error) {
 	}
 	var rs []*rewrite
 	for _, t := range all {
-		if t.Tags.Identity() != "" {
+		if t.Tags.Identity() != "" || path.Ext(t.Path) == ".wma" { // WMA has no place for it
 			continue
 		}
 		set := t.Tags

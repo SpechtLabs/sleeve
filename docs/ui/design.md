@@ -141,6 +141,8 @@ Every case has the same skeleton:
 
 After a decision the case leaves the queue and the next one opens. "Last thing done" updates.
 
+"Select several" turns the queue into a list with checkboxes, grouped by drop. It has one action, "Move 12 files to the attic", because setting aside is the only answer that fits different questions. The case beside it stays open, so you can listen before you tick.
+
 There are four kinds of case. Each has its own comparison.
 
 **Which edition is this?** (several releases fit)
