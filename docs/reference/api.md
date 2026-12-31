@@ -10,8 +10,8 @@ Everything is JSON under `/api`, same origin, and no login code in the API itsel
 
 | Request | Meaning |
 |---|---|
-| `GET /api/state` | `{drops: [Drop], last?: Change, version, watched, user?, inbox, songs, atticFiles, atticBytes, gaps, shares}`; `shares` says that matches made by hand go to AcoustID; the newest 60 drops, newest first |
-| `GET /api/events` | Server-sent events, each `data: Event`. Read `/state` (and the open page) again after `drop`, `inbox`, `library`, `gaps`; `step` carries progress and needs no request |
+| `GET /api/state` | `{drops: [Drop], last?: Change, version, watched, user?, inbox, songs, atticFiles, atticBytes, gaps, shares, lookup?: {done, total}}`; `lookup` counts the songs whose genre, tempo and mood sleeve has looked up, and is missing if it doesn't; `shares` says that matches made by hand go to AcoustID; the newest 60 drops, newest first |
+| `GET /api/events` | Server-sent events, each `data: Event`. Read `/state` (and the open page) again after `drop`, `inbox`, `library`, `gaps`, and the library after `details`; `step` carries progress and needs no request |
 | `POST /api/drops` `{name, files: [{path, size}]}` | Announces an upload: `{id, have: [path]}`. Skip the paths in `have`; that's how a broken upload resumes |
 | `PUT /api/drops/{id}/file?path=…` | One file as the raw body. Two or three at a time |
 | `POST /api/drops/{id}/complete` | All files are there, start working |
@@ -29,8 +29,9 @@ Everything is JSON under `/api`, same origin, and no login code in the API itsel
 | `POST /api/attic/delete` `{paths}` | `{freed}`. For good; ask first |
 | `GET /api/gaps` | `{ready, unchecked, albums: [{dir, artist, album, release, year, marks: [bool], missing: [title], silent: ["DVD"], hidden}]}`. An album with only `silent` belongs to "Discs sleeve can't fill" |
 | `POST /api/gaps/hide` `{release, hidden}` | |
-| `GET /api/library` | `[Song]`, every song of the library: `{path, dir, tags: {title, artist, albumartist, album, year, genre, track, disc, …}, cover?, codec, size, duration, rate, bits?, bitrate, damaged?}`. `cover` is missing until sleeve has looked |
+| `GET /api/library` | `[Song]`, every song of the library: `{path, dir, tags: {title, artist, albumartist, album, year, genre, bpm, moods: [word], track, disc, …}, found?: {genre?, bpm?, moods?}, cover?, codec, size, duration, rate, bits?, bitrate, damaged?}`. `cover` is missing until sleeve has looked, and `found` is what the file lacks and sleeve knows |
 | `POST /api/library/edit` `{steps: [{songs: [path], set: Fields}], try}` | Changes tags and answers with an `Effect`. All steps count as one change. With `try` it changes nothing and says what would happen |
+| `POST /api/library/details` `{songs}` | Writes what `found` says into these songs. Send a hundred at a time, each request is one change. An `Effect` |
 | `POST /api/library/cover` `{songs, picture?}` | Another cover for the albums and singles of these songs. `picture` is a JPEG or PNG in base64; without it, sleeve asks the Cover Art Archive. An `Effect` |
 | `POST /api/library/compare` `{songs, link}` | `{id, kind: "release" \| "recording", title, artist, year, songs: [{path, tags?, off, fits}], missing: [title]}`, changes nothing |
 | `POST /api/library/link` `{songs, link, only}` | Writes what the comparison said to the songs in `only`. An `Effect` |
@@ -49,7 +50,7 @@ Everything is JSON under `/api`, same origin, and no login code in the API itsel
 
 ## Event
 
-`{kind: "drop" | "step" | "inbox" | "library" | "gaps" | "edit", drop?, state?, step?, message?, done, total}`. `step` is one of `receive`, `check`, `identify`, `shelve`. Tagging and verifying happen inside `shelve`, album by album, so there are four steps and not six. `edit` counts the songs of a running change on the Library page.
+`{kind: "drop" | "step" | "inbox" | "library" | "gaps" | "edit" | "details", drop?, state?, step?, message?, done, total}`. `step` is one of `receive`, `check`, `identify`, `shelve`. Tagging and verifying happen inside `shelve`, album by album, so there are four steps and not six. `edit` counts the songs of a running change on the Library page.
 
 ## Fields and Effect
 

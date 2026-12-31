@@ -45,6 +45,7 @@ var full = &Set{
 	Title: "Tïtle’s", Artist: "東京 feat. Guest", AlbumArtist: "東京", Album: "Album", Genre: "Rock", Year: "1999",
 	OriginalDate: "1999-02-01", ReleaseDate: "2004", Recording: "rec", ID: "SONG1", ReleaseTrack: "rt", Release: "rel", ReleaseGroup: "rg",
 	ArtistIDs: []string{"a1", "a2"}, AlbumArtistIDs: []string{"a1"}, Track: 3, TrackTotal: 12, Disc: 1, DiscTotal: 2,
+	Moods: []string{"party", "sad"}, BPM: 146,
 }
 
 func TestWriteKeepsAudio(t *testing.T) {

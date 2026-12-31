@@ -130,6 +130,10 @@ func id3(s *Set, cover []byte, more ...frame) []byte {
 		text("TORY", s.OriginalDate[:4])
 	}
 	text("TCON", s.Genre)
+	text("TBPM", positive(s.BPM))
+	for _, m := range s.Moods { // ID3v2.3 has no frame for it, and one of these per mood is what programs read
+		extra(mood, m)
+	}
 	if s.Recording != "" {
 		frame(frameIdentifier, append([]byte(musicBrainzUFID), s.Recording...))
 	}

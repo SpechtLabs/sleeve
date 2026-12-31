@@ -61,7 +61,8 @@ When sleeve files a song, it writes one clean set and removes everything else, i
 | Title, artist, album, album artist | MusicBrainz, or your answer |
 | Track, disc and their totals | MusicBrainz |
 | Year, original date, release date | MusicBrainz. Singles keep your year if it's earlier |
-| Genre | Your files. Fillers such as *Other* or *Unknown* are dropped |
+| Genre | Your files. Fillers such as *Other* or *Unknown* are dropped. With [details](../guides/details.md) switched on, ListenBrainz fills in what's missing |
+| Tempo (`BPM`), mood (`MOOD`) | AcousticBrainz, only with details switched on and after you agreed |
 | MusicBrainz ids for recording, track, release, release group and artists | MusicBrainz |
 | `SLEEVE_ID`, a permanent ID | sleeve, if the song has no MusicBrainz track id or loses it. [Navidrome](../guides/navidrome.md) can use it |
 | Front cover | Cover Art Archive, your pictures or your files, whichever is largest. JPEG, at most 1200 pixels |

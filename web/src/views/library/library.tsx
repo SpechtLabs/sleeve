@@ -15,6 +15,7 @@ import {
   faults,
   follow,
   move,
+  portions,
   respell,
   search,
   shelve,
@@ -25,6 +26,7 @@ import { useLive } from "@/lib/live";
 import type { Effect, Linked, Retag, Song } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Compare } from "./compare";
+import { FoundCard } from "./details";
 import { Editor, Suggestions } from "./editor";
 import { MoveDialog } from "./move";
 import { AlbumRow } from "./shelf";
@@ -34,6 +36,8 @@ const memory = { words: "", fault: undefined as FaultKey | undefined, artists: [
 
 /** A search opens the albums it finds, unless that would be half the library. */
 const mostOpen = 400;
+/** Songs that get their details at once. Each part is one entry in the history. */
+const portion = 100;
 /** How long a drag rests on an artist before that shelf opens. */
 const springDelay = 600;
 
@@ -68,6 +72,8 @@ export function LibraryView() {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<Done>();
   const [problem, setProblem] = useState<string>();
+  const [writing, setWriting] = useState<{ done: number; total: number }>();
+  const stop = useRef(false);
 
   useEffect(() => {
     Object.assign(memory, { words, fault, artists: [...artists], open: [...open] });
@@ -280,6 +286,36 @@ export function LibraryView() {
         said: `New cover for ${album && !album.single ? album.name : tags.title}`,
         change: effect.change,
         paths: effect.paths,
+      };
+    });
+
+  const onDetails = (list: Song[]) =>
+    run(async () => {
+      const paths = list.filter((song) => song.found).map((song) => song.path);
+      const parts = portions(paths, portion);
+      stop.current = false;
+      let songs = 0;
+      let change: number | undefined;
+      try {
+        for (const part of parts) {
+          if (stop.current) break;
+          setWriting({ done: songs, total: paths.length });
+          const effect = await send<Effect>("POST", "/api/library/details", { songs: part });
+          songs += effect.songs;
+          change = effect.change;
+        }
+      } catch (cause) {
+        if (!songs) throw cause; // or else it says that nothing was changed
+        const why = cause instanceof Error ? cause.message : String(cause);
+        return { said: `Wrote the details of ${plural(songs, "song")}, then it stopped: ${why}`, paths: [] };
+      } finally {
+        setWriting(undefined);
+      }
+      // Undo takes back one entry, so it's only offered where that is everything.
+      return {
+        said: `Wrote the details of ${plural(songs, "song")}`,
+        change: parts.length === 1 ? change : undefined,
+        paths: [],
       };
     });
 
@@ -526,9 +562,25 @@ export function LibraryView() {
     <div role="status">
       {busy && (
         <p className="said">
-          {editing && editing.total > 1
-            ? `Writing and checking song ${Math.min(editing.done + 1, editing.total)} of ${editing.total}…`
-            : "Writing and checking…"}
+          {writing && writing.total > portion ? (
+            <>
+              Writing and checking song {(writing.done + (editing?.done ?? 0)).toLocaleString("en")} of{" "}
+              {writing.total.toLocaleString("en")}. Keep this page open.{" "}
+              <button
+                type="button"
+                className="link"
+                onClick={() => {
+                  stop.current = true;
+                }}
+              >
+                Stop after these
+              </button>
+            </>
+          ) : editing && editing.total > 1 ? (
+            `Writing and checking song ${Math.min(editing.done + 1, editing.total)} of ${editing.total}…`
+          ) : (
+            "Writing and checking…"
+          )}
         </p>
       )}
       {!busy && done && (
@@ -758,9 +810,19 @@ export function LibraryView() {
                   }}
                   onLink={() => setLinking(true)}
                   onNothing={() => select(noSongs)}
+                  found={<FoundCard songs={picked} busy={busy} onWrite={onDetails} />}
                 />
               ) : (
-                <Suggestions groups={spellings} songs={all.length} busy={busy} onMerge={onMerge} />
+                <>
+                  <Suggestions groups={spellings} songs={all.length} busy={busy} onMerge={onMerge} />
+                  <FoundCard
+                    songs={shown}
+                    busy={busy}
+                    lookup={state?.lookup}
+                    onWrite={onDetails}
+                    onShow={fault === "found" ? undefined : () => setFault("found")}
+                  />
+                </>
               )}
             </aside>
           </>

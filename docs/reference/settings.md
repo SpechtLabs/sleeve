@@ -53,9 +53,13 @@ Your personal AcoustID key. Sign in at [acoustid.org/api-key](https://acoustid.o
 
 `true` passes the matches that you make by hand on to AcoustID, so the next person with that recording gets an answer. It's off by default and needs both keys. [Share your matches](../guides/share-matches.md) says what is sent and when.
 
+### `SLEEVE_DETAILS`
+
+`true` looks up genre, tempo and mood on ListenBrainz and AcousticBrainz. It's off by default, because it asks two more services. The Library page offers what it found, and new songs get a missing genre right away. See [Add genre, tempo and mood](../guides/details.md).
+
 ### `SLEEVE_USER_AGENT`
 
-How sleeve introduces itself to MusicBrainz and the Cover Art Archive. MusicBrainz asks for a way to reach whoever is responsible, so the default names sleeve, its version and its page on GitHub. It says nothing about you.
+How sleeve introduces itself to MusicBrainz, the Cover Art Archive, ListenBrainz and AcousticBrainz. MusicBrainz asks for a way to reach whoever is responsible, so the default names sleeve, its version and its page on GitHub. It says nothing about you.
 
 ### `SLEEVE_JELLYFIN_URL`, `SLEEVE_JELLYFIN_KEY`, `SLEEVE_JELLYFIN_PATH`
 

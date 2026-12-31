@@ -10,17 +10,18 @@ import (
 // song is a song of the library without anything the page can't show. A big
 // library is a few megabytes, so the names of empty fields stay out.
 type song struct {
-	Cover    *bool     `json:"cover,omitempty"` // missing if sleeve hasn't looked yet
-	Tags     *tags.Set `json:"tags"`
-	Path     string    `json:"path"`
-	Dir      string    `json:"dir"`
-	Codec    string    `json:"codec"`
-	Size     int64     `json:"size"`
-	Duration float64   `json:"duration"`
-	Rate     int       `json:"rate"`
-	Bits     int       `json:"bits,omitempty"`
-	Bitrate  int       `json:"bitrate"`
-	Damaged  bool      `json:"damaged,omitempty"`
+	Cover    *bool           `json:"cover,omitempty"` // missing if sleeve hasn't looked yet
+	Tags     *tags.Set       `json:"tags"`
+	Found    *engine.Details `json:"found,omitempty"`
+	Path     string          `json:"path"`
+	Dir      string          `json:"dir"`
+	Codec    string          `json:"codec"`
+	Size     int64           `json:"size"`
+	Duration float64         `json:"duration"`
+	Rate     int             `json:"rate"`
+	Bits     int             `json:"bits,omitempty"`
+	Bitrate  int             `json:"bitrate"`
+	Damaged  bool            `json:"damaged,omitempty"`
 }
 
 func (s *Server) library(w http.ResponseWriter, r *http.Request) {
@@ -33,7 +34,7 @@ func (s *Server) library(w http.ResponseWriter, r *http.Request) {
 	for _, x := range all {
 		f := &x.File
 		out = append(out, song{
-			Path: x.Path, Dir: x.Dir, Tags: &x.Tags, Cover: x.Cover, Codec: f.Codec, Size: f.Size, Duration: f.Duration,
+			Path: x.Path, Dir: x.Dir, Tags: &x.Tags, Found: x.Found, Cover: x.Cover, Codec: f.Codec, Size: f.Size, Duration: f.Duration,
 			Rate: f.Rate, Bits: f.Bits, Bitrate: f.Bitrate, Damaged: f.Damaged(),
 		})
 	}
@@ -50,6 +51,19 @@ func (s *Server) editLibrary(w http.ResponseWriter, r *http.Request) {
 	}
 	noDeadline(w) // hundreds of songs take minutes
 	out, err := s.engine.Edit(r.Context(), in.Steps, in.Try)
+	s.effect(w, r, out, err)
+}
+
+// writeDetails writes the tempo, moods and genres that the page has shown.
+func (s *Server) writeDetails(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Songs []string `json:"songs"`
+	}
+	if !read(w, r, &in) {
+		return
+	}
+	noDeadline(w)
+	out, err := s.engine.WriteDetails(r.Context(), in.Songs)
 	s.effect(w, r, out, err)
 }
 

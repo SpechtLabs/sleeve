@@ -3,7 +3,7 @@
 import { memo, useEffect, useRef } from "react";
 import { Cover } from "@/components/parts";
 import { clock, codecName, plural } from "@/lib/format";
-import type { Album } from "@/lib/library";
+import { type Album, detailsOf } from "@/lib/library";
 import type { Song } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -92,6 +92,11 @@ function Row({ song, props }: { song: Song; props: AlbumProps }) {
         {!tags.year && <span className="miss">no year</span>}
         {props.stray(path) && <span className="miss">also on an album</span>}
         {props.album.single && song.cover === false && <span className="miss">no cover</span>}
+        {song.found && (
+          <span className="quiet" title={`sleeve found: ${detailsOf(song.found)}`}>
+            + {detailsOf(song.found)}
+          </span>
+        )}
         {song.damaged && <span className="miss">damaged</span>}
       </span>
       <span className="num quiet t-small">{clock(song.duration)}</span>

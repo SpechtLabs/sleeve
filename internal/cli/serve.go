@@ -91,7 +91,7 @@ func serve(cmd *cobra.Command, s *settings, listen, version string) error {
 	}
 	page := &server.Waiting{}
 	srv := &http.Server{Addr: listen, Handler: page, ReadHeaderTimeout: goodbye, BaseContext: nil}
-	failed := make(chan error, 6)
+	failed := make(chan error, 7)
 	go func() { failed <- srv.ListenAndServe() }()
 	go func() {
 		if err := e.FirstScan(ctx, page.Progress); err != nil {
@@ -112,6 +112,11 @@ func serve(cmd *cobra.Command, s *settings, listen, version string) error {
 		}
 		go func() { failed <- e.Watch(ctx) }()
 		go func() { failed <- e.WatchCovers(ctx) }()
+		go func() {
+			if err := e.WatchDetails(ctx); err != nil {
+				failed <- err
+			}
+		}()
 		go func() { failed <- e.Backups(ctx, filepath.Join(s.data, "backup")) }()
 		log.InfoContext(ctx, "sleeve is ready", slog.String("address", listen), slog.Int("users", len(list("SLEEVE_USERS"))), slog.Bool("sign_in", signIn != nil))
 	}()

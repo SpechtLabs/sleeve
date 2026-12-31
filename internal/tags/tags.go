@@ -35,6 +35,8 @@ type Set struct {
 	ReleaseGroup   string   `json:"releasegroup,omitempty"`
 	ArtistIDs      []string `json:"artistids,omitempty"`
 	AlbumArtistIDs []string `json:"albumartistids,omitempty"`
+	Moods          []string `json:"moods,omitempty"`
+	BPM            int      `json:"bpm,omitempty"`
 	Track          int      `json:"track,omitempty"`
 	TrackTotal     int      `json:"tracktotal,omitempty"`
 	Disc           int      `json:"disc,omitempty"`
@@ -43,6 +45,8 @@ type Set struct {
 
 // songID is the tag with the ID of a Set. Navidrome can recognize songs by it.
 const songID = "SLEEVE_ID"
+
+const mood = "MOOD"
 
 // Identity is what a song is known by, whatever its other tags say. Most songs
 // have the number of their track on MusicBrainz. The ID is for the rest, and
@@ -164,6 +168,7 @@ func ReadSet(path string) (*Set, error) {
 			s.OriginalDate = d
 		}
 	}
+	s.BPM, s.Moods = number(get(taglib.BPM)), raw[mood]
 	s.Year = s.Year[:min(4, len(s.Year))]
 	return s, nil
 }
@@ -243,6 +248,8 @@ func (s *Set) fields(codec string) map[string][]string {
 	put(taglib.Date, s.Year)
 	put(taglib.OriginalDate, s.OriginalDate)
 	put(taglib.ReleaseDate, s.ReleaseDate)
+	put(taglib.BPM, positive(s.BPM))
+	put(mood, s.Moods...)
 	put(taglib.MusicBrainzTrackID, s.Recording)
 	put(songID, s.ID)
 	put(taglib.MusicBrainzReleaseTrackID, s.ReleaseTrack)

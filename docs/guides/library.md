@@ -47,6 +47,10 @@ Songs whose length doesn't fit are left out at first. Tick them if you know bett
 
 **Change the cover…** takes a JPEG or PNG for the whole album. If an album has none and sleeve knows the release, it can also look in the Cover Art Archive.
 
+## Genre, tempo and mood
+
+sleeve can [look these up](details.md) and fill in what's missing.
+
 ## Playlists
 
 Navidrome drops a renamed song from its playlists unless it knows the song's ID. [Connect Navidrome](navidrome.md) sets that up once.
