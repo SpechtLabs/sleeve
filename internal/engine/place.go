@@ -30,6 +30,10 @@ func (e *Engine) place(ctx context.Context, d *store.Drop, rows []*store.File, d
 	for i, x := range ds {
 		row[x.File] = rows[i]
 	}
+	hints, err := e.hiddenBooks(ctx, d, ds, row)
+	if err != nil {
+		return err
+	}
 	albums, asks := map[string][]*item{}, map[*match.Group][]*match.Decision{}
 	tagged := map[*match.Group][]*match.Decision{}
 	var singles, loose, copies []*match.Decision
@@ -66,7 +70,7 @@ func (e *Engine) place(ctx context.Context, d *store.Drop, rows []*store.File, d
 	}
 	for _, g := range sortedGroups(tagged) {
 		next()
-		if err := e.tagged(ctx, d, g, tagged[g], row); err != nil {
+		if err := e.tagged(ctx, d, g, tagged[g], row, hints); err != nil {
 			return err
 		}
 	}
@@ -86,13 +90,13 @@ func (e *Engine) place(ctx context.Context, d *store.Drop, rows []*store.File, d
 	}
 	for _, x := range loose {
 		next()
-		if err := e.stray(ctx, d, row[x.File], x, rules); err != nil {
+		if err := e.stray(ctx, d, row[x.File], x, rules, hints[x.File]); err != nil {
 			return err
 		}
 	}
 	for _, g := range sortedGroups(asks) {
 		next()
-		if err := e.askGroup(ctx, d, g, asks[g], row); err != nil {
+		if err := e.askGroup(ctx, d, g, asks[g], row, hints); err != nil {
 			return err
 		}
 	}

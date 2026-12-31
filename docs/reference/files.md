@@ -27,6 +27,19 @@ Music/
 
 File names work on macOS, Linux, Windows and over SMB. `:` becomes ` - `, `"` becomes `'`, `/` becomes `-`, and `?` disappears. Accents are written in composed form (NFC).
 
+## Audiobooks
+
+With the setting [`books`](settings.md#books), they go to a folder of their own:
+
+```text
+Books/
+  Author/
+    Title/
+      the files, with the names and disc folders they came with
+```
+
+Author and title come from the tags if all files agree. If they don't, the folder keeps the name you dropped it with. Pictures next to the files come along.
+
 ## sleeve's own folder
 
 | Folder | Holds |

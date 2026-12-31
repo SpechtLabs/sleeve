@@ -2,7 +2,7 @@
 // the truth; when one changes, change it here.
 
 export type DropState = "receiving" | "waiting" | "working" | "done" | "failed" | "canceled";
-export type FileState = "shelved" | "asked" | "attic" | "known" | "undone" | "new";
+export type FileState = "shelved" | "asked" | "attic" | "known" | "undone" | "new" | "book";
 export type StepName = "receive" | "check" | "identify" | "shelve";
 
 export interface LiveEvent {
@@ -153,7 +153,7 @@ export interface AtticEntry {
   created: number;
 }
 
-export type ChangeKind = "added" | "replaced" | "filled" | "aside" | "restored" | "undo" | "edited" | "ids";
+export type ChangeKind = "added" | "replaced" | "filled" | "aside" | "restored" | "undo" | "edited" | "ids" | "book";
 
 export interface Change {
   id: number;
@@ -171,6 +171,8 @@ export interface Change {
   undone: number;
   /** How many songs got other tags or another cover. */
   edited?: number;
+  /** How many files went to the audiobooks. */
+  books?: number;
   /** Matches of this change that go to AcoustID, or went there. */
   shared?: Shared;
 }
@@ -198,6 +200,8 @@ export interface State {
   gaps: number;
   /** Matches made by hand go to AcoustID. */
   shares?: boolean;
+  /** Audiobooks have a folder of their own. */
+  books?: boolean;
   /** How far sleeve is with looking up genre, tempo and mood. Missing if it doesn't. */
   lookup?: { done: number; total: number };
 }
@@ -304,11 +308,13 @@ export interface Question {
     suggestion: Suggestion;
     existing?: { dir: string; tracks: KnownSong[] | null };
     hits?: Hit[] | null;
+    /** Why this may be an audiobook. */
+    book?: string;
   };
 }
 
 export interface Answer {
-  action: "release" | "recording" | "tags" | "bonus" | "replace" | "keep-both" | "discard";
+  action: "release" | "recording" | "tags" | "bonus" | "book" | "replace" | "keep-both" | "discard";
   release?: string;
   recording?: string;
   artist?: string;

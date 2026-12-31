@@ -47,6 +47,12 @@ If one disc has the same song in several mixes, a fingerprint can't separate the
 
 Files from a recovery tool have lost their folders, and often their names. sleeve starts with the album tags that survived and the sound, then looks for the release that explains the most files at once. A song is often on an album, a best-of and a film score; the album wins when the other files belong to it too. What's left over is treated as single songs.
 
+## Audiobooks
+
+With a [folder for audiobooks](../guides/audiobooks.md), sleeve first looks for a label: the genre, a word like *unabridged* in the title, or the extension `.m4b`. Those never reach MusicBrainz or AcoustID.
+
+Without a label, music comes first. Only an album that nobody could name gets the second test, which is to listen. Speech has pauses between the words, and its sound jumps between vowels and hisses. sleeve takes samples of 15 seconds from the whole album and counts how many sound like that. Of 200 albums of music, the most talkative one came to 32%, and the audiobooks began at 76%. Radio plays with a lot of music are in between or below. So from 60% on sleeve is sure, from 40% on it asks, and below that it says nothing.
+
 ## What it can't know
 
 MusicBrainz is made by people and has gaps and mistakes. Music that isn't in there ends in the inbox, with one exception: if sleeve can ask AcoustID, and that doesn't know the album's songs either, and the tags name every song and count from the first track to the last without a gap, sleeve files it by those tags. Like everything else, you can undo that in History. sleeve trusts MusicBrainz for names, so a typo over there becomes a typo in your library.

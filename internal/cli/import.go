@@ -104,7 +104,7 @@ func report(cmd *cobra.Command, e *engine.Engine, d *store.Drop) error {
 		others += n
 	}
 	parts := []string{}
-	for state, words := range map[string]string{store.FileShelved: "in the library", store.FileKnown: "already there", store.FileAttic: "in the attic", store.FileAsked: "waiting in the inbox"} {
+	for state, words := range map[string]string{store.FileShelved: "in the library", store.FileKnown: "already there", store.FileBook: "in the audiobooks", store.FileAttic: "in the attic", store.FileAsked: "waiting in the inbox"} {
 		if n := count[state]; n > 0 {
 			parts = append(parts, fmt.Sprintf("%d %s", n, words))
 		}

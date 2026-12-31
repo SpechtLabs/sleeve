@@ -27,6 +27,10 @@ Do you have the CD? Its barcode and track list settle it. If the right edition i
 
 A single song without a certain match. sleeve fills in what the tags and the file name suggest. If AcoustID knows something similar, the page lists it under **What the fingerprint is closest to**, and you can pick it instead of typing.
 
+## Is this an audiobook?
+
+You only see this with a [folder for audiobooks](audiobooks.md). <kbd>B</kbd> moves the files there, whatever the question is.
+
 ## Does this song belong to the album?
 
 One file doesn't fit the album that the rest of the folder belongs to. Add it as a bonus track, or file it as a single.

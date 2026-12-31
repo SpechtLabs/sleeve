@@ -12,6 +12,7 @@ import {
   candidateFacts,
   fileTitle,
   fitSentence,
+  headingOf,
   headings,
   type Kind,
   kindOf,
@@ -28,6 +29,7 @@ export interface CaseKeys {
   link?: () => void;
   tags?: () => void;
   discard?: () => void;
+  book?: () => void;
   pick?: (index: number) => void;
 }
 
@@ -146,6 +148,34 @@ function Sharing() {
       If AcoustID doesn't know the sound yet, sleeve tells it tomorrow what this is. Undo it before then and nothing is
       sent.
     </p>
+  );
+}
+
+// --- audiobooks --------------------------------------------------------------
+
+/** The answer "it's an audiobook", if there's a folder for them. */
+function useBook(question: Question, answer: (question: Question, body: Answer, said: string) => void) {
+  const { state } = useLive();
+  const move = state?.books
+    ? () => answer(question, { action: "book" }, `Moved ${question.title} to your audiobooks`)
+    : undefined;
+  return { move, likely: Boolean(move && question.body.book) };
+}
+
+function BookButton({ busy, onClick }: { busy: boolean; onClick?: () => void }) {
+  return (
+    <button type="button" className="btn primary" disabled={busy} onClick={onClick}>
+      Move to my audiobooks <kbd>↵</kbd>
+    </button>
+  );
+}
+
+function BookNote({ question }: { question: Question }) {
+  if (!question.body.book) return null;
+  return (
+    <Note title={`${question.body.book}.`}>
+      As an audiobook, the files keep their names and tags and stay out of the music.
+    </Note>
   );
 }
 
@@ -346,7 +376,7 @@ export function EditionCase({ item, drop, keys, onDone }: CaseProps) {
   const [extra, setExtra] = useState<Candidate>();
   const [picked, setPicked] = useState(0);
   const [linking, setLinking] = useState(false);
-  const [tagging, setTagging] = useState(kind === "album");
+  const [tagging, setTagging] = useState(kind === "album" && !question.body.book);
   const [unfolded, setUnfolded] = useState<number[]>([]);
   const group = useId();
 
@@ -380,11 +410,13 @@ export function EditionCase({ item, drop, keys, onDone }: CaseProps) {
       `Filed ${question.title} as ${candidateName(chosen)}`,
     );
   const discard = () => answer(question, { action: "discard" }, `Moved ${question.title} to the attic`);
+  const book = useBook(question, answer);
   keys.current = {
-    primary: chosen ? file : undefined,
+    primary: book.likely ? book.move : chosen ? file : undefined,
     link: () => setLinking(true),
     tags: () => setTagging(true),
     discard,
+    book: book.move,
     pick: (index) => index < candidates.length && setPicked(index),
   };
 
@@ -398,7 +430,7 @@ export function EditionCase({ item, drop, keys, onDone }: CaseProps) {
         ? `Your ${plural(count, "file")} fit ${inWords(candidates.length)} editions of ${named}. The audio can't tell them apart, so this one is yours to call.`
         : candidates.length === 1
           ? `sleeve found one release for ${named}, but it doesn't fit well enough to file it without you.`
-          : `MusicBrainz has no release that fits these ${plural(count, "file")}. Keep the tags they carry, or paste a link to the right release.`;
+          : `MusicBrainz has no release that fits these ${plural(count, "file")}.${book.likely ? "" : " Keep the tags they carry, or paste a link to the right release."}`;
 
   const row = (
     line: { label: string; seconds?: number; file?: string; cells: { same: boolean; text: string; note?: string }[] },
@@ -423,9 +455,10 @@ export function EditionCase({ item, drop, keys, onDone }: CaseProps) {
 
   return (
     <>
-      <Head question={question} heading={headings[kind]} facts={commonFacts(question, drop)}>
+      <Head question={question} heading={headingOf(question)} facts={commonFacts(question, drop)}>
         {lede}
       </Head>
+      <BookNote question={question} />
 
       {candidates.length > 0 && (
         <>
@@ -509,11 +542,14 @@ export function EditionCase({ item, drop, keys, onDone }: CaseProps) {
         busy={busy}
         problem={problem}
         primary={
-          chosen && (
-            <button type="button" className="btn primary" disabled={busy} onClick={file}>
-              {kind === "damaged" ? "Keep it in" : "File as"} {candidateName(chosen)} <kbd>↵</kbd>
-            </button>
-          )
+          <>
+            {book.likely && <BookButton busy={busy} onClick={book.move} />}
+            {chosen && (
+              <button type="button" className={book.likely ? "btn" : "btn primary"} disabled={busy} onClick={file}>
+                {kind === "damaged" ? "Keep it in" : "File as"} {candidateName(chosen)} {!book.likely && <kbd>↵</kbd>}
+              </button>
+            )}
+          </>
         }
       >
         <button type="button" className="link" onClick={() => setLinking(true)}>
@@ -522,6 +558,11 @@ export function EditionCase({ item, drop, keys, onDone }: CaseProps) {
         {!tagging && (
           <button type="button" className="link" onClick={() => setTagging(true)}>
             Keep my tags <kbd>T</kbd>
+          </button>
+        )}
+        {book.move && !book.likely && (
+          <button type="button" className="link" disabled={busy} onClick={book.move}>
+            Move to my audiobooks <kbd>B</kbd>
           </button>
         )}
         <button type="button" className="link" disabled={busy} onClick={discard}>
@@ -604,17 +645,25 @@ export function SingleCase({ item, drop, keys, onDone }: CaseProps) {
   };
   const bonus = () => answer(question, { action: "bonus" }, `Added ${question.title} to the album`);
   const discard = () => answer(question, { action: "discard" }, `Moved ${question.title} to the attic`);
+  const book = useBook(question, answer);
   const canBonus = kind === "belongs" && Boolean(existing);
-  keys.current = { primary: canBonus ? bonus : fileIt, link: () => setLinking(true), tags: fileIt, discard };
+  keys.current = {
+    primary: book.likely ? book.move : canBonus ? bonus : fileIt,
+    link: () => setLinking(true),
+    tags: fileIt,
+    discard,
+    book: book.move,
+  };
 
   if (!file) return <Note kind="bad" title="This question has no file any more." />;
   const reason = kind === "failed" ? (file.error ?? "Writing the tags failed.") : (singleReasons[question.why] ?? "");
 
   return (
     <>
-      <Head question={question} heading={headings[kind]} facts={commonFacts(question, drop)}>
+      <Head question={question} heading={headingOf(question)} facts={commonFacts(question, drop)}>
         {reason}
       </Head>
+      <BookNote question={question} />
 
       <div className="pair">
         <div className="copy">
@@ -754,7 +803,19 @@ export function SingleCase({ item, drop, keys, onDone }: CaseProps) {
         busy={busy}
         problem={problem}
         primary={
-          canBonus ? (
+          book.likely ? (
+            <>
+              <BookButton busy={busy} onClick={book.move} />
+              <button
+                type="button"
+                className="btn"
+                disabled={busy || (!chosenHit && (!artist.trim() || !title.trim()))}
+                onClick={fileIt}
+              >
+                {chosenHit ? "File as this recording" : "File as a single"}
+              </button>
+            </>
+          ) : canBonus ? (
             <button type="button" className="btn primary" disabled={busy} onClick={bonus}>
               Add it to the album as a bonus track <kbd>↵</kbd>
             </button>
@@ -783,6 +844,11 @@ export function SingleCase({ item, drop, keys, onDone }: CaseProps) {
         <button type="button" className="link" onClick={() => setLinking(true)}>
           Paste a MusicBrainz link <kbd>L</kbd>
         </button>
+        {book.move && !book.likely && (
+          <button type="button" className="link" disabled={busy} onClick={book.move}>
+            Move to my audiobooks <kbd>B</kbd>
+          </button>
+        )}
         <button type="button" className="link" disabled={busy} onClick={discard}>
           Move to the attic <kbd>X</kbd>
         </button>

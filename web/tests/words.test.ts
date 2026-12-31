@@ -125,3 +125,9 @@ test("a change in the library says what undo writes back", () => {
   expect(undoEffect({ ...change, edited: 1 })).toContain("this song");
   expect(atticReason("cover")).toContain("History");
 });
+
+test("an audiobook says what undoing it does", () => {
+  const book = { ...change({ kind: "book" }), books: 12 };
+  expect(meta(book)).toBe("12 files");
+  expect(undoEffect(book)).toBe("Brings these 12 files back to the inbox, where you say what it is.");
+});

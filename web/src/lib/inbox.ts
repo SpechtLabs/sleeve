@@ -40,10 +40,20 @@ export const headings: Record<Kind, string> = {
   restored: "Back from the attic. Where does it go?",
 };
 
+/** What the page asks. If it sounds like an audiobook, that comes first. */
+export function headingOf(question: Question): string {
+  return question.body.book ? "Is this an audiobook?" : headings[kindOf(question)];
+}
+
 /** A single with a usable suggestion: it can be accepted without looking. */
 export function hasSuggestion(question: Question): boolean {
   const { artist, title } = question.body.suggestion ?? {};
-  return kindOf(question) === "single" && fileCount(question) === 1 && Boolean(artist?.trim() && title?.trim());
+  return (
+    !question.body.book &&
+    kindOf(question) === "single" &&
+    fileCount(question) === 1 &&
+    Boolean(artist?.trim() && title?.trim())
+  );
 }
 
 export interface Case {

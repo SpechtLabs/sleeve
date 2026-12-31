@@ -33,6 +33,7 @@ export function lastSentence(change: Change): string {
     undo: "Took back",
     edited: "Changed",
     ids: "Gave an ID to",
+    book: "Moved to your audiobooks:",
   };
   return `${verbs[change.kind] ?? "Changed"} ${change.title}`;
 }
@@ -131,6 +132,7 @@ const keyRows: [string[], string][] = [
   [["↵"], "Do the main action"],
   [["L"], "Paste a MusicBrainz link"],
   [["T"], "Keep my tags"],
+  [["B"], "Move to your audiobooks"],
   [["X"], "Move to the attic"],
   [["S"], "Select several cases"],
   [["Space"], "Play 20 seconds of the file"],

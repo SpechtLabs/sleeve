@@ -194,3 +194,21 @@ func TestJellyfinNeedsAddressAndKey(t *testing.T) {
 		})
 	}
 }
+
+func TestTheFolderForBooksMayNotBeInTheLibrary(t *testing.T) {
+	root := t.TempDir()
+	run := func(books string) error {
+		cmd := newImportCommand("test")
+		cmd.SetArgs([]string{"--offline", "--library", filepath.Join(root, "Music"), "--work", filepath.Join(root, ".sleeve"), "--data", filepath.Join(root, "data")})
+		cmd.SetOut(io.Discard)
+		cmd.SetErr(io.Discard)
+		t.Setenv("SLEEVE_BOOKS", books)
+		return cmd.ExecuteContext(t.Context())
+	}
+	if err := run(filepath.Join(root, "Music", "Books")); err == nil {
+		t.Error("it was accepted")
+	}
+	if err := run(filepath.Join(root, "Books")); err != nil {
+		t.Error(err)
+	}
+}

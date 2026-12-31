@@ -61,10 +61,12 @@ type Change struct {
 	// sample. They're removed after the change.
 	Spent   []string  `json:"spent,omitempty"`
 	Settled []Settled `json:"settled,omitempty"` // files of drops whose fate this decides
+	Books   int       `json:"books,omitempty"`   // files that went to the audiobooks
 	ID      int64     `json:"id"`
 	DropID  int64     `json:"drop"`
 	Undoes  int64     `json:"undoes,omitempty"`
 	Reopens int64     `json:"reopens,omitempty"` // a question that's open again after this
+	Answers int64     `json:"answers,omitempty"` // a question that this settles: it was a book
 	Created int64     `json:"created"`
 	Undone  int64     `json:"undone"`
 }
@@ -148,6 +150,11 @@ func (s *Store) FinishChange(ctx context.Context, c *Change) error {
 		}
 		if c.Reopens > 0 {
 			if _, err := tx.ExecContext(ctx, `UPDATE questions SET state = 'open', answer = '', answered = 0 WHERE id = ?`, c.Reopens); err != nil {
+				return err
+			}
+		}
+		if c.Answers > 0 {
+			if _, err := tx.ExecContext(ctx, `UPDATE questions SET state = 'answered', answer = ?, answered = unixepoch() WHERE id = ?`, `{"action":"book"}`, c.Answers); err != nil {
 				return err
 			}
 		}
@@ -318,6 +325,22 @@ func (s *Store) changes(ctx context.Context, where string, args ...any) ([]*Chan
 // Unfinished returns the changes that a crash interrupted.
 func (s *Store) Unfinished(ctx context.Context) ([]*Change, error) {
 	return s.changes(ctx, `WHERE state = 'planned' ORDER BY id`)
+}
+
+// TakenBack returns the files of a drop that a change of this kind had moved
+// before a person undid it.
+func (s *Store) TakenBack(ctx context.Context, drop int64, kind string) (map[int64]bool, error) {
+	cs, err := s.changes(ctx, `WHERE drop_id = ? AND kind = ? AND undone > 0`, drop, kind)
+	if err != nil {
+		return nil, err
+	}
+	out := map[int64]bool{}
+	for _, c := range cs {
+		for _, f := range c.Settled {
+			out[f.ID] = true
+		}
+	}
+	return out, nil
 }
 
 // History returns finished changes, newest first, older than before (0 for

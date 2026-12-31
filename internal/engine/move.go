@@ -100,6 +100,7 @@ func (e *Engine) finish(ctx context.Context, c *store.Change) error {
 		visit(path.Dir(c.Edits[i].From))
 		visit(path.Dir(c.Edits[i].To))
 	}
+	e.tellBooks(ctx, c)
 	if len(dirs) > 0 {
 		e.Events.Send(Event{Kind: eventLibrary})
 		if e.Notify != nil {
@@ -183,6 +184,9 @@ func (e *Engine) undo(ctx context.Context, id int64) error {
 	}
 	if c.Kind == KindEdited {
 		return e.undoEdits(ctx, c)
+	}
+	if c.Kind == KindBook {
+		return e.undoBook(ctx, c)
 	}
 	u := &store.Change{Kind: KindUndo, DropID: c.DropID, Title: c.Title, Dir: c.Dir, Undoes: c.ID}
 	for i := range c.Added {

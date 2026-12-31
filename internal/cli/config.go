@@ -24,6 +24,7 @@ const configFile = "/etc/sleeve/sleeve.yaml"
 const (
 	keyLibrary      = "library"
 	keyWork         = "work"
+	keyBooks        = "books"
 	keyData         = "data"
 	keyListen       = "listen"
 	keyWorkers      = "workers"
@@ -46,7 +47,7 @@ const (
 
 // keys are all settings, in the order in which `sleeve config` lists them.
 var keys = []string{
-	keyLibrary, keyWork, keyData, keyListen, keyWorkers, keyOrigins, keyUsers,
+	keyLibrary, keyBooks, keyWork, keyData, keyListen, keyWorkers, keyOrigins, keyUsers,
 	keyIssuer, keyClientID, keyClientProof, keyGroups,
 	keyAcoustID, keyAcoustIDUser, keyShare,
 	keyJellyfin, keyJellyfinKey, keyJellyfinPath,

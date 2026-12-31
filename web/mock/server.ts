@@ -107,6 +107,7 @@ export function startMock(port: number): Server {
     inbox: questions.length,
     songs: library.length,
     shares: true,
+    books: true,
     lookup: { done: 40, total: 61 },
     atticFiles: attic.length,
     atticBytes: attic.reduce((sum, entry) => sum + entry.size, 0),
@@ -131,17 +132,28 @@ export function startMock(port: number): Server {
     const title = body.action === "tags" && body.title ? `${body.artist} - ${body.title}` : question.title;
     const change: Change = {
       id: ++nextId,
-      kind: discard ? "aside" : body.action === "replace" ? "replaced" : body.action === "bonus" ? "filled" : "added",
+      kind: discard
+        ? "aside"
+        : body.action === "book"
+          ? "book"
+          : body.action === "replace"
+            ? "replaced"
+            : body.action === "bonus"
+              ? "filled"
+              : "added",
       title,
+      books: body.action === "book" ? (question.body.files?.length ?? 1) : undefined,
       dir: discard ? "" : title.replace(" - ", "/"),
       evidence: [
         discard
           ? "You discarded it from the inbox."
-          : body.action === "release"
-            ? "You chose the edition."
-            : body.pattern
-              ? "You named it, and made a rule from it."
-              : "You decided it in the inbox.",
+          : body.action === "book"
+            ? "You said it's an audiobook."
+            : body.action === "release"
+              ? "You chose the edition."
+              : body.pattern
+                ? "You named it, and made a rule from it."
+                : "You decided it in the inbox.",
       ],
       drop: question.drop,
       created: now(),
@@ -173,7 +185,7 @@ export function startMock(port: number): Server {
     if (drop?.count) {
       const files = question.body.files?.length ?? 1;
       drop.count.asked = Math.max(0, (drop.count.asked ?? 0) - files);
-      const to = discard ? "attic" : "shelved";
+      const to = discard ? "attic" : body.action === "book" ? "book" : "shelved";
       drop.count[to] = (drop.count[to] ?? 0) + files;
     }
     emit({ kind: "inbox" });

@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { CountLine, Cover, Empty, Note, Skeleton, Spine, tick } from "@/components/parts";
 import { request, send, withParams } from "@/lib/client";
 import { countOf } from "@/lib/count";
-import { size, timeOfDay, when } from "@/lib/format";
+import { plural, size, timeOfDay, when } from "@/lib/format";
 import { byDay, meta, sharingLine, splitTitle, summary, undoEffect } from "@/lib/history";
 import { useLive, useLoad } from "@/lib/live";
 import type { Change } from "@/lib/types";
@@ -39,7 +39,10 @@ function Evidence({ change, onChanged }: { change: Change; onChanged: () => void
 
   return (
     <div className="evidence">
-      <Cover seed={change.title} src={change.dir ? `/api/cover?dir=${encodeURIComponent(change.dir)}` : undefined} />
+      <Cover
+        seed={change.title}
+        src={change.dir && !change.books ? `/api/cover?dir=${encodeURIComponent(change.dir)}` : undefined}
+      />
       <div className="liner">
         <h3 className="t-head">{who ? `${who}, ${what}` : what}</h3>
         <ul className="liner">
@@ -49,6 +52,15 @@ function Evidence({ change, onChanged }: { change: Change; onChanged: () => void
               <span>{sentence}</span>
             </li>
           ))}
+          {(change.books ?? 0) > 0 && (
+            <li>
+              {tick}
+              <span>
+                <b>In your audiobooks.</b> <span className="path">{change.dir}/</span>{" "}
+                {plural(change.books ?? 0, "file")}, with their names and tags as they came.
+              </span>
+            </li>
+          )}
           {added.length > 0 && (
             <li>
               {tick}

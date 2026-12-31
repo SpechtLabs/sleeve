@@ -124,7 +124,7 @@ func (e *Engine) fillsGap(ctx context.Context, d *store.Drop, it *item, r *music
 
 // stray handles a file that nobody could identify for sure: a rule may know
 // it, the library may have it, or a person has to look.
-func (e *Engine) stray(ctx context.Context, d *store.Drop, row *store.File, x *match.Decision, rules []*store.Rule) error {
+func (e *Engine) stray(ctx context.Context, d *store.Drop, row *store.File, x *match.Decision, rules []*store.Rule, hint string) error {
 	known, err := e.DB.TracksWith(ctx, x.File.SampleMD5)
 	if err != nil {
 		return err
@@ -150,7 +150,7 @@ func (e *Engine) stray(ctx context.Context, d *store.Drop, row *store.File, x *m
 		}
 		return e.DB.UsedRule(ctx, r.ID)
 	}
-	return e.ask(ctx, d, &question{Why: x.Why, Title: nameOf(x.File), Hits: x.Hits, Candidates: summaries(x.Candidates, x.Group), Suggestion: guess}, []*store.File{row}, []*music.File{x.File})
+	return e.ask(ctx, d, &question{Why: x.Why, Book: hint, Title: nameOf(x.File), Hits: x.Hits, Candidates: summaries(x.Candidates, x.Group), Suggestion: guess}, []*store.File{row}, []*music.File{x.File})
 }
 
 // contradicts says whether the sound clearly belongs to somebody else.
