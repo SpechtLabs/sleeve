@@ -8,14 +8,14 @@ import { inChord, typing } from "@/lib/chord";
 import { send } from "@/lib/client";
 import { plural } from "@/lib/format";
 import { splitTitle } from "@/lib/history";
-import { type Case, casesOf, findCase, headings, kindOf } from "@/lib/inbox";
+import { type Case, casesOf, findCase, headingOf } from "@/lib/inbox";
 import { useLive, useLoad } from "@/lib/live";
 import type { Rule } from "@/lib/types";
 import { type CaseKeys, CaseView } from "@/views/cases";
 import { Pick } from "@/views/pick";
 
 function ask(item: Case): string {
-  return item.group ? `Accept these ${item.questions.length} together?` : headings[kindOf(item.questions[0])];
+  return item.group ? `Accept these ${item.questions.length} together?` : headingOf(item.questions[0]);
 }
 
 export function InboxView() {
@@ -79,6 +79,7 @@ export function InboxView() {
       else if (pressed === "enter" && !onControl) keys.current.primary?.();
       else if (pressed === "l") keys.current.link?.();
       else if (pressed === "t") keys.current.tags?.();
+      else if (pressed === "b") keys.current.book?.();
       else if (pressed === "x") keys.current.discard?.();
       else return;
       event.preventDefault();
@@ -136,6 +137,7 @@ export function InboxView() {
           <Pick
             questions={questions}
             drops={drops}
+            books={state?.books}
             current={key ?? undefined}
             onEnd={() => setPicking(false)}
             onDone={(said) => {

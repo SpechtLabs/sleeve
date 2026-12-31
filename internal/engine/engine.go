@@ -32,6 +32,9 @@ type Config struct {
 	// Work is sleeve's own folder. It has to be on the same file system as
 	// the library, or renames fail.
 	Work string
+	// Books is the folder for audiobooks, on the same mount. Without it,
+	// sleeve treats them like music.
+	Books string
 	// Workers is the number of files checked at the same time.
 	Workers int
 	// Share sends matches that a person made to AcoustID.
@@ -81,7 +84,10 @@ func New(cfg Config, db *store.Store, mb *musicbrainz.Client, ac *acoustid.Clien
 			return nil, fmt.Errorf("create folder: %w", err)
 		}
 	}
-	return e, e.tryRename()
+	if err := e.tryRename(cfg.Library); err != nil {
+		return e, err
+	}
+	return e, e.prepareBooks()
 }
 
 func (e *Engine) incoming() string { return filepath.Join(e.cfg.Work, incomingDir) }
@@ -103,16 +109,16 @@ func (e *Engine) AtticPath(rel string) string {
 	return filepath.Join(e.attic(), filepath.FromSlash(rel))
 }
 
-// tryRename fails early if the library and the work folder aren't on the same
+// tryRename fails early if a folder and the work folder aren't on the same
 // mount: a rename has to be able to move an album in one step.
-func (e *Engine) tryRename() error {
+func (e *Engine) tryRename(folder string) error {
 	probe := filepath.Join(e.work(), ".rename-test")
-	target := filepath.Join(e.cfg.Library, ".sleeve-rename-test")
+	target := filepath.Join(folder, ".sleeve-rename-test")
 	if err := os.WriteFile(probe, nil, 0o600); err != nil {
 		return fmt.Errorf("write to the work folder: %w", err)
 	}
 	if err := os.Rename(probe, target); err != nil {
-		return errors.Join(fmt.Errorf("library and work folder must be on one mount: %w", err), os.Remove(probe))
+		return errors.Join(fmt.Errorf("%s and the work folder must be on one mount: %w", folder, err), os.Remove(probe))
 	}
 	return os.Remove(target)
 }
@@ -302,9 +308,14 @@ func (e *Engine) process(ctx context.Context, d *store.Drop) error {
 		return err
 	}
 	// What was put aside must not count as the better copy of what's left.
-	rows = slices.DeleteFunc(rows, func(r *store.File) bool { return r.State == store.FileAttic || r.State == store.FileUndone })
+	rows = slices.DeleteFunc(rows, func(r *store.File) bool {
+		return r.State == store.FileAttic || r.State == store.FileUndone || settledBook(r)
+	})
 	files, err := e.check(ctx, d, rows)
 	if err != nil {
+		return err
+	}
+	if rows, files, err = e.labeledBooks(ctx, d, rows, files); err != nil {
 		return err
 	}
 	m := &match.Matcher{MB: e.MB, Name: d.Name, Asked: e.AcoustID.Asks()}

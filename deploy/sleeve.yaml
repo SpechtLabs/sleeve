@@ -17,6 +17,10 @@ users: []
 #   client_id: your-client-id
 #   groups: [sleeve-users]
 
+# Moves audiobooks here instead of into the music. The folder has to be next to
+# the library, on the same mount.
+# books: /media/Books
+
 # Tells Jellyfin what's new, once $SLEEVE_JELLYFIN_KEY is set.
 jellyfin:
   url: http://host.docker.internal:8096

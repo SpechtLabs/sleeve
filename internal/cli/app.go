@@ -92,12 +92,12 @@ func (s *settings) open(cmd *cobra.Command, log *slog.Logger) (*engine.Engine, f
 		opts = append(opts, musicbrainz.Offline())
 	}
 	e, err := engine.New(
-		engine.Config{Library: c.text(keyLibrary), Work: c.text(keyWork), Workers: workers, Share: share, Details: details && !s.offline},
+		engine.Config{Library: c.text(keyLibrary), Books: c.text(keyBooks), Work: c.text(keyWork), Workers: workers, Share: share, Details: details && !s.offline},
 		db, musicbrainz.New(db, agent, opts...), acoustid.New(db, key, user), cover.New(db, agent, s.offline), log,
 	)
 	if err != nil {
 		_ = db.Close()
-		return nil, nil, humane.Wrap(err, "can't use the folders", "The library and the work folder have to be writable and on the same mount.")
+		return nil, nil, humane.Wrap(err, "can't use the folders", "The library, the work folder and the folder for audiobooks have to be writable and on the same mount. None may be inside another.")
 	}
 	e.Genres, e.Sounds = listenbrainz.New(agent), acousticbrainz.New(agent)
 	return e, func() { _ = db.Close() }, nil

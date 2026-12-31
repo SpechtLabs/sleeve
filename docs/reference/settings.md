@@ -82,6 +82,10 @@ How sleeve introduces itself to MusicBrainz, the Cover Art Archive, ListenBrainz
 
 ## Files
 
+### `books`
+
+A folder for audiobooks and radio plays, such as `/media/Books`. sleeve moves them there instead of into the music, with their names and tags as they came. The folder has to be on the same mount as `library` and may not be inside it. Without this setting, sleeve treats audiobooks like music. [Keep audiobooks apart](../guides/audiobooks.md) says how it recognises them.
+
 ### `song_ids`
 
 `true` gives every song that has no MusicBrainz track number a permanent ID at the next start, in the tag `SLEEVE_ID`. It's off by default, because it changes files you already have. [Connect Navidrome](../guides/navidrome.md) says what it's for.

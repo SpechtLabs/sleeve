@@ -11,6 +11,8 @@ import type { Drop, Question } from "@/lib/types";
 interface PickProps {
   questions: Question[];
   drops: Map<number, Drop>;
+  /** Audiobooks have a folder. */
+  books?: boolean;
   /** The case that's open beside the list. */
   current?: string;
   onDone: (said: string) => void;
@@ -20,8 +22,8 @@ interface PickProps {
 const filesOf = (questions: Question[]) =>
   questions.reduce((sum, question) => sum + (question.body.files?.length ?? 0), 0);
 
-/** The queue with ticks, to set aside several cases at once. */
-export function Pick({ questions, drops, current, onDone, onEnd }: PickProps) {
+/** The queue with ticks, to move several cases out at once. */
+export function Pick({ questions, drops, books, current, onDone, onEnd }: PickProps) {
   const [ticked, setTicked] = useState<ReadonlySet<number>>(new Set());
   const [progress, setProgress] = useState<Progress>();
   const [problem, setProblem] = useState<string>();
@@ -35,11 +37,11 @@ export function Pick({ questions, drops, current, onDone, onEnd }: PickProps) {
       return next;
     });
 
-  const setAside = async () => {
+  const move = async (action: "discard" | "book") => {
     setProblem(undefined);
-    const went = await answerAll(chosen, () => ({ action: "discard" }), setProgress);
+    const went = await answerAll(chosen, () => ({ action }), setProgress);
     if (went) setProblem(went);
-    else onDone(`Moved ${plural(files, "file")} to the attic`);
+    else onDone(`Moved ${plural(files, "file")} to ${action === "book" ? "your audiobooks" : "the attic"}`);
   };
 
   return (
@@ -47,7 +49,7 @@ export function Pick({ questions, drops, current, onDone, onEnd }: PickProps) {
       <div className="page-head mb-4">
         <h2 className="t-head">What doesn't belong here?</h2>
         <p className="t-small quiet">
-          Tick film clips, sounds and the like. They go to the attic, and History brings them back.
+          Tick film clips, sounds and the like{books ? ", or audiobooks" : ""}. History brings back whatever you move.
         </p>
       </div>
       {byDrop(questions).map(([drop, list]) => {
@@ -94,13 +96,28 @@ export function Pick({ questions, drops, current, onDone, onEnd }: PickProps) {
       })}
       <div className="ticks-bar">
         {problem && <Note kind="bad" title={problem} />}
-        <button type="button" className="btn primary" disabled={!chosen.length || Boolean(progress)} onClick={setAside}>
+        <button
+          type="button"
+          className="btn primary"
+          disabled={!chosen.length || Boolean(progress)}
+          onClick={() => move("discard")}
+        >
           {progress
             ? `Moving ${progress.done + 1} of ${progress.total}…`
             : chosen.length
               ? `Move ${plural(files, "file")} to the attic`
               : "Move to the attic"}
         </button>
+        {books && (
+          <button
+            type="button"
+            className="link"
+            disabled={!chosen.length || Boolean(progress)}
+            onClick={() => move("book")}
+          >
+            To my audiobooks
+          </button>
+        )}
         <button type="button" className="link" disabled={Boolean(progress)} onClick={onEnd}>
           Cancel
         </button>

@@ -73,3 +73,8 @@ test("files that aren't audio stay out of the sum and get a sentence", () => {
   expect(othersSentence({ ".cue": 1 })).toBe("1 other file (.cue) wasn't opened. It's in the attic.");
   expect(othersSentence(null)).toBe("");
 });
+
+test("audiobooks count on their own", () => {
+  const count = countOf(drop({ state: "done", files: 14, count: { shelved: 2, book: 12 } }));
+  expect(countSentence(count)).toBe("14 files = 2 shelved + 12 in your audiobooks");
+});

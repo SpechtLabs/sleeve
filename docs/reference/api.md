@@ -10,7 +10,7 @@ Everything is JSON under `/api`, same origin, and no login code in the API itsel
 
 | Request | Meaning |
 |---|---|
-| `GET /api/state` | `{drops: [Drop], last?: Change, version, watched, user?, inbox, songs, atticFiles, atticBytes, gaps, shares, lookup?: {done, total}}`; `lookup` counts the songs whose genre, tempo and mood sleeve has looked up, and is missing if it doesn't; `shares` says that matches made by hand go to AcoustID; the newest 60 drops, newest first |
+| `GET /api/state` | `{drops: [Drop], last?: Change, version, watched, user?, inbox, songs, atticFiles, atticBytes, gaps, shares, books, lookup?: {done, total}}`; `lookup` counts the songs whose genre, tempo and mood sleeve has looked up, and is missing if it doesn't; `books` says that audiobooks have a folder; `shares` says that matches made by hand go to AcoustID; the newest 60 drops, newest first |
 | `GET /api/events` | Server-sent events, each `data: Event`. Read `/state` (and the open page) again after `drop`, `inbox`, `library`, `gaps`, and the library after `details`; `step` carries progress and needs no request |
 | `POST /api/drops` `{name, files: [{path, size}]}` | Announces an upload: `{id, have: [path]}`. Skip the paths in `have`; that's how a broken upload resumes |
 | `PUT /api/drops/{id}/file?path=…` | One file as the raw body. Two or three at a time |
@@ -44,7 +44,7 @@ Everything is JSON under `/api`, same origin, and no login code in the API itsel
 `{id, name, origin: "browser" | "watched folder" | "command line" | "attic", state, message?, bytes, others: {".jpg": 3}, created, finished, count: {state: n}, files, found: [Found], foundMore?, step?: Event}`
 
 - `state`: `receiving` (upload runs or broke off), `waiting` (its turn comes later, or paused if there is a `message`), `working`, `done`, `failed` (`message` says why), `canceled`.
-- `count` by file state: `shelved`, `asked` (waits in the inbox), `attic`, `known` (the library has exactly this audio already; term: "already on your shelf"), `undone`, `new` (still working, or stopped if the drop failed). The sum is `files`. While `receiving`, `files` is 0: use what the page itself announced.
+- `count` by file state: `shelved`, `asked` (waits in the inbox), `attic`, `known` (the library has exactly this audio already; term: "already on your shelf"), `undone`, `book` (moved to the audiobooks), `new` (still working, or stopped if the drop failed). The sum is `files`. While `receiving`, `files` is 0: use what the page itself announced.
 - `found` says what the files turned out to be, at most 5 entries, the largest first; `foundMore` counts the rest. `Found` is `{state, artist?, title, album?, year?, dir?, path?, files, question?, file?: {codec, bits?, rate, bitrate, duration}}`.
   - With one file it's the song: `title` is the song's, `path` and `file` describe the copy in the library, and `album` is there if it lives in an album folder. With several files it's the album.
   - `state` is `shelved`, `known`, `attic` (the library has it in the same or better quality; `path` is that copy) or `asked` (`question` is the case in the inbox, and `title` its name).
@@ -67,6 +67,7 @@ Everything is JSON under `/api`, same origin, and no login code in the API itsel
 - `body.candidates`: 0 to 3 of `{release, title, artist, date, country, format, disambiguation?, ok, tracks, layout, rows: [{disc?, track?, title?, file?, seconds, off, ok, acoustic, names}]}`. A row without `file` is a track you don't have; a row without `track` is a file that found no place. `ok` counts the rows that fit.
 - `body.suggestion`: `{artist, title, album?, year?, pattern?}`; `pattern` is there when the words could become a rule
 - `body.existing`: `{dir, tracks: [{title, codec, disc, track, bitrate, bits?, rate, duration}]}`, the album on the shelf that this is about
+- `body.book`: why this may be an audiobook, a sentence without its full stop. The heading is then "Is this an audiobook?", and `book` the main action
 - `body.hits`: `[{…, score, title, artists}]` from the fingerprint, see `internal/acoustid`
 
 `why` decides the kind of case:
@@ -90,6 +91,7 @@ One-file questions of the same drop with a `suggestion` make up the "Accept thes
 - `release` files the songs under `release` (an id). Files that don't fit stay in the question.
 - `recording` files one song under a recording id.
 - `tags` files one song as a single with `artist` and `title`, or, with `album`, all files as an album. `pattern` also saves a rule and lets it answer what else waits.
+- `book` moves the files to the audiobooks. It fits every question if `books` is true in the state.
 - `bonus`, `replace`, `keep-both`, `discard` need nothing else.
 - `files` limits any of them to some of the files; the rest keeps waiting.
 
@@ -97,4 +99,4 @@ A 409 means the answer doesn't work; show its sentence.
 
 ## Change
 
-`{id, kind: "added" | "replaced" | "filled" | "aside" | "restored" | "undo" | "edited", title, dir, evidence: [sentence], added: [Track], removed: [Track], attic: [entry], emptied: [entry], drop, undoes?, created, undone, edited?, shared?: {waiting, sent, due?, sentAt?}}`; `shared` counts matches that go to AcoustID or went there, only in the history; `edited` counts songs with other tags or another cover. `undone` is the time, 0 if it still stands. `Track` is `{path, dir, album, tags: {title, artist, albumArtist, album, track, disc, date, genre, …}, file: {codec, bits, rate, bitrate, duration, …}}`. An `undo` can't be undone; everything else with `undone: 0` offers it, and a 409 or 500 says why not.
+`{id, kind: "added" | "replaced" | "filled" | "aside" | "restored" | "undo" | "edited" | "book", title, dir, evidence: [sentence], added: [Track], removed: [Track], attic: [entry], emptied: [entry], drop, undoes?, created, undone, edited?, books?, shared?: {waiting, sent, due?, sentAt?}}`; `shared` counts matches that go to AcoustID or went there, only in the history; `books` counts files that went to the audiobooks, and `dir` is then below that folder; `edited` counts songs with other tags or another cover. `undone` is the time, 0 if it still stands. `Track` is `{path, dir, album, tags: {title, artist, albumArtist, album, track, disc, date, genre, …}, file: {codec, bits, rate, bitrate, duration, …}}`. An `undo` can't be undone; everything else with `undone: 0` offers it, and a 409 or 500 says why not.

@@ -16,6 +16,7 @@ const kindWords: Record<Change["kind"], string> = {
   undo: "Taken back by you.",
   edited: "Changed by you.",
   ids: "Got a permanent ID.",
+  book: "Went to your audiobooks.",
 };
 
 /** The one line under a spine: the first piece of evidence, or what kind of change it was. */
@@ -26,6 +27,7 @@ export function summary(change: Change): string {
 /** "11 tracks, FLAC". */
 export function meta(change: Change): string {
   if (change.edited) return plural(change.edited, "song");
+  if (change.books) return plural(change.books, "file");
   const tracks = change.added ?? [];
   if (!tracks.length) {
     const aside = change.attic ?? [];
@@ -45,6 +47,8 @@ export function undoEffect(change: Change): string {
   const back = change.emptied?.length ?? 0;
   if (change.edited)
     return `Writes the old tags${aside ? " and covers" : ""} back to ${change.edited === 1 ? "this song" : `these ${change.edited} songs`} and gives every file its old name.`;
+  if (change.books)
+    return `Brings ${change.books === 1 ? "this file" : `these ${change.books} files`} back to the inbox, where you say what it is.`;
   const parts: string[] = [];
   if (added) parts.push(`moves ${added === 1 ? "this file" : `these ${added} files`} to the attic`);
   if (removed) parts.push(`puts back the ${plural(removed, "track")} it replaced`);

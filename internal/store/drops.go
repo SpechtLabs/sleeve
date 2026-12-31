@@ -26,6 +26,7 @@ const (
 	FileAttic   = "attic"
 	FileKnown   = "known" // the library has it already, nothing to do
 	FileUndone  = "undone"
+	FileBook    = "book" // among the audiobooks
 )
 
 // Drop is one thing that a person put in: a folder, a file or a pile.

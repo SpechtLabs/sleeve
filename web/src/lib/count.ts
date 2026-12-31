@@ -1,7 +1,7 @@
 import { plural } from "./format";
 import type { Drop } from "./types";
 
-export type TermKey = "shelved" | "waiting" | "known" | "attic" | "undone" | "working" | "paused" | "stopped";
+export type TermKey = "shelved" | "book" | "waiting" | "known" | "attic" | "undone" | "working" | "paused" | "stopped";
 
 export interface Term {
   key: TermKey;
@@ -21,6 +21,7 @@ export interface Count {
 // The order never changes, so that two drops can be compared at a glance.
 const order: { key: TermKey; label: string; href?: string }[] = [
   { key: "shelved", label: "shelved", href: "/history" },
+  { key: "book", label: "in your audiobooks", href: "/history" },
   { key: "waiting", label: "waiting for you", href: "/inbox" },
   { key: "known", label: "already on your shelf" },
   { key: "attic", label: "in the attic", href: "/attic" },
@@ -42,6 +43,7 @@ export function countOf(drop: Drop, announced = 0): Count {
   const paused = isPaused(drop);
   const raw: Record<TermKey, number> = {
     shelved: by.shelved ?? 0,
+    book: by.book ?? 0,
     waiting: by.asked ?? 0,
     known: by.known ?? 0,
     attic: by.attic ?? 0,

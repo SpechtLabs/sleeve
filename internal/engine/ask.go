@@ -29,6 +29,9 @@ type question struct {
 	Files      []askedFile     `json:"files"`
 	Candidates []candidateInfo `json:"candidates"`
 	Hits       []acoustid.Hit  `json:"hits,omitempty"`
+	// Book says why this may be an audiobook.
+	Book string `json:"book,omitempty"`
+	id   int64
 }
 
 type askedFile struct {
@@ -178,15 +181,17 @@ func (e *Engine) ask(ctx context.Context, d *store.Drop, q *question, rows []*st
 	if err != nil {
 		return fmt.Errorf("write question: %w", err)
 	}
-	if err := e.DB.Ask(ctx, &store.Question{DropID: d.ID, Why: q.Why, Title: q.Title, Body: body}, rows); err != nil {
+	stored := &store.Question{DropID: d.ID, Why: q.Why, Title: q.Title, Body: body}
+	if err := e.DB.Ask(ctx, stored, rows); err != nil {
 		return err
 	}
+	q.id = stored.ID
 	e.Events.Send(Event{Kind: "inbox", Drop: d.ID})
 	return nil
 }
 
 // askGroup asks about the files of one album that have no place yet.
-func (e *Engine) askGroup(ctx context.Context, d *store.Drop, g *match.Group, ds []*match.Decision, row map[*music.File]*store.File) error {
+func (e *Engine) askGroup(ctx context.Context, d *store.Drop, g *match.Group, ds []*match.Decision, row map[*music.File]*store.File, hints map[*music.File]string) error {
 	known := 0
 	for _, x := range ds {
 		ts, err := e.DB.TracksWith(ctx, x.File.SampleMD5)
@@ -199,7 +204,7 @@ func (e *Engine) askGroup(ctx context.Context, d *store.Drop, g *match.Group, ds
 	}
 	if known == len(ds) { // answered before, in an earlier drop
 		for _, x := range ds {
-			if err := e.stray(ctx, d, row[x.File], x, nil); err != nil {
+			if err := e.stray(ctx, d, row[x.File], x, nil, ""); err != nil {
 				return err
 			}
 		}
@@ -213,7 +218,7 @@ func (e *Engine) askGroup(ctx context.Context, d *store.Drop, g *match.Group, ds
 			why = x.Why
 		}
 	}
-	q := &question{Why: why, Title: strings.TrimPrefix(g.Artist+" - "+g.Album, " - "), Candidates: summaries(ds[0].Candidates, g), Suggestion: Suggestion{Artist: g.Artist, Album: g.Album, Year: g.Year}}
+	q := &question{Why: why, Book: hints[ds[0].File], Title: strings.TrimPrefix(g.Artist+" - "+g.Album, " - "), Candidates: summaries(ds[0].Candidates, g), Suggestion: Suggestion{Artist: g.Artist, Album: g.Album, Year: g.Year}}
 	if c := ds[0].Candidate; c != nil && why != match.WhyUncertain {
 		if r := c.Release; r != nil {
 			if err := e.showExisting(ctx, q, r); err != nil {
@@ -258,8 +263,8 @@ func (e *Engine) askReplace(ctx context.Context, d *store.Drop, r *musicbrainz.R
 
 // Answer is a person's decision about a question, or about some of its files.
 type Answer struct {
-	// Action is one of release, recording, tags, bonus, replace, keep-both or
-	// discard.
+	// Action is one of release, recording, tags, bonus, book, replace,
+	// keep-both or discard.
 	Action    string `json:"action"`
 	Release   string `json:"release,omitempty"`
 	Recording string `json:"recording,omitempty"`
@@ -384,6 +389,8 @@ func (e *Engine) answer(ctx context.Context, d *store.Drop, q *store.Question, a
 		return err
 	case "tags":
 		return e.answerTags(ctx, d, a, rows, files)
+	case "book":
+		return e.answerBook(ctx, d, q, rows, files)
 	case "bonus":
 		return e.answerBonus(ctx, d, q, a, rows, files)
 	case "replace", keepBoth:
@@ -537,7 +544,7 @@ func (e *Engine) albumByTags(ctx context.Context, d *store.Drop, a *Answer, item
 
 // tagged files an album under its own tags. If the library has an album of
 // that name already, a person decides.
-func (e *Engine) tagged(ctx context.Context, d *store.Drop, g *match.Group, ds []*match.Decision, row map[*music.File]*store.File) error {
+func (e *Engine) tagged(ctx context.Context, d *store.Drop, g *match.Group, ds []*match.Decision, row map[*music.File]*store.File, hints map[*music.File]string) error {
 	items := make([]*item, 0, len(ds))
 	for _, x := range ds {
 		t := x.File.Tags
@@ -551,7 +558,7 @@ func (e *Engine) tagged(ctx context.Context, d *store.Drop, g *match.Group, ds [
 		for _, x := range ds {
 			x.Why = match.WhyNoCandidate
 		}
-		return e.askGroup(ctx, d, g, ds, row)
+		return e.askGroup(ctx, d, g, ds, row, hints)
 	}
 	return e.orAsk(ctx, d, items, err)
 }

@@ -21,6 +21,7 @@ Open **History**, find the entry and press **Undo this**. The line next to the b
 | An import | The files go to the attic |
 | A replacement | The old copy returns, the new one goes to the attic |
 | A change in the library | The old tags, covers and file names return |
+| An audiobook | The files leave your audiobooks and wait in the inbox, where you say what they are |
 | "Move to the attic" | The files return to the inbox, with the same question |
 
 If a later change touched the same files, sleeve asks you to undo that one first.

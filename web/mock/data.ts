@@ -248,6 +248,24 @@ export function questions(): Question[] {
     ),
     single(8, 2, "f_00520.mp3", 178, "unknown", { artist: "", title: "" }),
     {
+      id: 20,
+      drop: 2,
+      why: "no-candidate",
+      title: "Night Ferry to Nowhere",
+      state: "open",
+      created: ago(44),
+      body: {
+        files: Array.from({ length: 9 }, (_, index) =>
+          file(`Night Ferry to Nowhere/Track ${String(index + 1).padStart(2, "0")}.mp3`, 610 + index * 47, {
+            tags: { title: `Track ${String(index + 1).padStart(2, "0")}`, track: index + 1 },
+          }),
+        ),
+        candidates: [],
+        suggestion: { artist: "", title: "", album: "Night Ferry to Nowhere" },
+        book: "About 52% of it sounds like talking",
+      },
+    },
+    {
       id: 9,
       drop: 3,
       why: "replace",

@@ -51,6 +51,7 @@ const shots: Shot[] = [
   { name: "inbox-replace", path: "/inbox?case=9" },
   { name: "inbox-belongs", path: "/inbox?case=10" },
   { name: "inbox-album", path: "/inbox?case=11" },
+  { name: "inbox-book", path: "/inbox?case=20" },
   { name: "inbox-damaged", path: "/inbox?case=12" },
   { name: "inbox-failed", path: "/inbox?case=13" },
   { name: "inbox-queue", path: "/inbox" },
