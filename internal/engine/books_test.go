@@ -207,6 +207,30 @@ func TestLooseChaptersAreOneBook(t *testing.T) {
 	}
 }
 
+func TestBooksWithoutAFolderAreApart(t *testing.T) {
+	b := newBench(t)
+	b.withBooks()
+	b.chapter("Pile of 5 files/Night Ferry - Wren Okafor.mp3", 1, 1250)
+	b.chapter("Pile of 5 files/The Low Tide.mp3", 2, 1250)
+	b.chapter("Pile of 5 files/Slipway Part 1.mp3", 3, 700)
+	b.chapter("Pile of 5 files/Slipway Part 2.mp3", 4, 700)
+	b.chapter("Pile of 5 files/A Hoax.mp3", 5, 60)
+	b.drop(filepath.Join(b.src, "Pile of 5 files")) // as the browser calls it
+	b.want("books", b.books(), "Night Ferry - Wren Okafor/Night Ferry - Wren Okafor.mp3", "Slipway/Slipway Part 1.mp3", "Slipway/Slipway Part 2.mp3", "The Low Tide/The Low Tide.mp3")
+
+	// The answer names the folder the same way.
+	qs := b.questions()
+	if len(qs) != 1 {
+		t.Fatalf("%d questions", len(qs))
+	}
+	if err := b.e.Answer(t.Context(), qs[0].ID, &Answer{Action: "book"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := b.books(); !slices.Contains(got, "A Hoax/A Hoax.mp3") {
+		t.Errorf("books %v", got)
+	}
+}
+
 func TestABookThatsGoneCantBeTakenBack(t *testing.T) {
 	b := newBench(t)
 	b.withBooks()

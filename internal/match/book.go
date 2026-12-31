@@ -10,6 +10,7 @@ import (
 
 	"github.com/spechtlabs/sleeve/internal/music"
 	"github.com/spechtlabs/sleeve/internal/musicbrainz"
+	"github.com/spechtlabs/sleeve/internal/text"
 )
 
 var (
@@ -82,18 +83,44 @@ func IsBook(r *musicbrainz.Release) bool {
 	return r != nil && slices.ContainsFunc(r.ReleaseGroup.SecondaryTypes, func(t string) bool { return slices.Contains(bookTypes, t) })
 }
 
+// noName is what the browser calls a drop of files that share no folder.
+var (
+	noName      = regexp.MustCompile(`^Pile of \d+ files$`)
+	trackNumber = regexp.MustCompile(`^\s*[\[(]?\d{1,3}(?:[\])]\s*|\s*[-._)]\s*|\s+)(\D.*)$`)
+	partNumber  = regexp.MustCompile(`(?i)^(.*\pL.*?)[\s\-_,.([]+(?:part|teil|kapitel|chapter|cd|disc|disk|track)[\s._-]*\d{1,3}(?:\s*(?:of|von|/)\s*\d{1,3})?[\])]*\s*$`)
+)
+
+// Nameless says whether a drop has no name of its own, only a placeholder.
+func Nameless(drop string) bool { return noName.MatchString(drop) }
+
+// FileTitle is what the name of a file says about its book: the name without
+// "Part 2".
+func FileTitle(f *music.File) string {
+	name := strings.TrimSpace(strings.TrimSuffix(path.Base(f.Path), path.Ext(f.Path)))
+	if m := partNumber.FindStringSubmatch(name); m != nil {
+		return strings.TrimSpace(m[1])
+	}
+	return name
+}
+
 // Piles groups single files by their folder, for the question whether they're
-// one audiobook. As music, they'd be single songs.
-func Piles(files []*music.File) []*Group {
+// one audiobook. As music, they'd be single songs. Without any folder, only
+// numbers or the same title hold files together: two books dropped at once
+// are two books.
+func Piles(files []*music.File, drop string) []*Group {
 	var out []*Group
 	at := map[string]*Group{}
 	for _, f := range files {
 		dir := path.Dir(f.Path)
-		if at[dir] == nil {
-			at[dir] = &Group{Key: dir, Loose: true}
-			out = append(out, at[dir])
+		key := dir
+		if title := FileTitle(f); dir == "." && Nameless(drop) && !trackNumber.MatchString(title) {
+			key = "./" + text.Key(title)
 		}
-		at[dir].Units = append(at[dir].Units, []*music.File{f})
+		if at[key] == nil {
+			at[key] = &Group{Key: key, Loose: true}
+			out = append(out, at[key])
+		}
+		at[key].Units = append(at[key].Units, []*music.File{f})
 	}
 	return out
 }
