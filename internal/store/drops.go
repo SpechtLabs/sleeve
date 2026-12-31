@@ -366,3 +366,26 @@ func (s *Store) Backup(ctx context.Context, path string) error {
 	_, err := s.db.ExecContext(ctx, `VACUUM INTO ?`, path)
 	return err
 }
+
+// Reopen puts files that wait for an answer back into the queue, as if they
+// had just arrived. Files that came back from the attic stay: sleeve had its
+// say about them. So do the files of a drop that is being worked on.
+func (s *Store) Reopen(ctx context.Context) (int, error) {
+	n := 0
+	err := s.tx(ctx, func(tx *sql.Tx) error {
+		const open = `SELECT id FROM questions WHERE state = 'open' AND why != 'restored' AND drop_id NOT IN (SELECT id FROM drops WHERE state IN ('working', 'receiving'))`
+		if _, err := tx.ExecContext(ctx, `UPDATE drops SET state = ? WHERE id IN (SELECT drop_id FROM questions WHERE id IN (`+open+`))`, DropWaiting); err != nil {
+			return err
+		}
+		res, err := tx.ExecContext(ctx, `UPDATE files SET state = ?, question_id = 0, note = '' WHERE state = ? AND question_id IN (`+open+`)`, FileNew, FileAsked)
+		if err != nil {
+			return err
+		}
+		if files, err := res.RowsAffected(); err == nil {
+			n = int(files)
+		}
+		_, err = tx.ExecContext(ctx, `UPDATE questions SET state = 'again', answered = unixepoch() WHERE id IN (`+open+`)`)
+		return err
+	})
+	return n, err
+}

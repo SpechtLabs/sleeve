@@ -52,6 +52,7 @@ func New(cfg Config, e *engine.Engine, page http.Handler, log *slog.Logger) (htt
 	api.HandleFunc("GET /api/inbox", s.inbox)
 	api.HandleFunc("POST /api/inbox/{id}/compare", s.compare)
 	api.HandleFunc("POST /api/inbox/{id}/answer", s.answer)
+	api.HandleFunc("POST /api/inbox/again", s.again)
 	api.HandleFunc("GET /api/rules", s.rules)
 	api.HandleFunc("GET /api/rules/preview", s.previewRule)
 	api.HandleFunc("DELETE /api/rules/{id}", s.deleteRule)

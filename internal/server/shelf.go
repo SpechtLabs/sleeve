@@ -61,6 +61,15 @@ func (s *Server) answer(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func (s *Server) again(w http.ResponseWriter, r *http.Request) {
+	n, err := s.engine.Again(r.Context())
+	if err != nil {
+		s.problem(w, r, err)
+		return
+	}
+	reply(w, map[string]int{"files": n})
+}
+
 func (s *Server) rules(w http.ResponseWriter, r *http.Request) {
 	rs, err := s.engine.DB.Rules(r.Context())
 	if err != nil {
@@ -260,7 +269,7 @@ func (s *Server) audio(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	noDeadline(w)
-	types := map[string]string{".flac": "audio/flac", ".mp3": "audio/mpeg", ".opus": "audio/ogg", ".ogg": "audio/ogg", ".m4a": "audio/mp4", ".wav": "audio/wav"}
+	types := map[string]string{".flac": "audio/flac", ".mp3": "audio/mpeg", ".opus": "audio/ogg", ".ogg": "audio/ogg", ".m4a": "audio/mp4", ".wav": "audio/wav", ".wma": "audio/x-ms-wma"}
 	if t := types[strings.ToLower(filepath.Ext(p))]; t != "" {
 		w.Header().Set("Content-Type", t)
 	}

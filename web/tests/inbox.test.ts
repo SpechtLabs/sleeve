@@ -1,5 +1,15 @@
 import { expect, test } from "vitest";
-import { casesOf, findCase, fitSentence, foldSentence, hasSuggestion, kindOf, leftOut, matrix } from "@/lib/inbox";
+import {
+  byDrop,
+  casesOf,
+  findCase,
+  fitSentence,
+  foldSentence,
+  hasSuggestion,
+  kindOf,
+  leftOut,
+  matrix,
+} from "@/lib/inbox";
 import type { Candidate, CandidateRow, Question } from "@/lib/types";
 
 function question(
@@ -195,4 +205,12 @@ test("a different title is named, and many missing tracks are summed up", () => 
 test("the fold says how many candidates agree", () => {
   expect(foldSentence(2, 6, 3)).toBe("Files 2 to 7 are the same in all three.");
   expect(foldSentence(1, 3, 1)).toBe("Files 1 to 3 are the same.");
+});
+
+test("questions keep the order of their drops", () => {
+  const list = [question(1, 7, "unknown"), question(2, 9, "unknown"), question(3, 7, "uncertain", 12)];
+  expect(byDrop(list).map(([drop, own]) => [drop, own.map((item) => item.id)])).toEqual([
+    [7, [1, 3]],
+    [9, [2]],
+  ]);
 });

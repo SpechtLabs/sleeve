@@ -2004,3 +2004,69 @@ main:has(.library) {
     font-size: 12px;
   }
 }
+
+/* The inbox queue with ticks */
+.queue-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px var(--s4);
+  margin-top: var(--s2);
+}
+
+.ticks {
+  border-top: 2px solid var(--ink);
+  margin-bottom: var(--s5);
+}
+
+.ticks-drop,
+.ticks-row {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s3);
+}
+
+.ticks-drop {
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 700;
+  border-bottom: 1px solid var(--rule);
+}
+
+.ticks-row {
+  grid-template-columns: 18px minmax(0, 1fr);
+}
+
+.ticks-row .spine {
+  grid-template-columns: 6px 40px minmax(0, 1fr);
+}
+
+.ticks-row .who {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ticks-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: var(--s3) var(--s4);
+  padding: var(--s3) 0;
+  background: var(--paper);
+  border-top: 1px solid var(--rule);
+}
+
+.ticks-bar .note {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 860px) {
+  .ticks-bar {
+    bottom: 52px;
+  }
+}

@@ -31,7 +31,9 @@ flowchart TD
 
 **Names and lengths.** A title counts if it's the same version, because *live* and *acoustic* aren't details. The length may be a few seconds off.
 
-For an album, every file has to fit one release. When all fit but songs are missing, sleeve files what's there and lists the gaps. A single has to agree in sound, artist, title and length.
+For an album, every file has to fit one release. When all fit but songs are missing, sleeve files what's there and lists the gaps. A single has to agree in sound, artist, title and length. If the sound is beyond doubt, the length may be up to eight seconds off, because the sound of a video often starts a little later than the record.
+
+When you drop a folder in the browser, only its name arrives, as the name of the drop. sleeve reads "Album - Artist" and "Artist - Album" out of it and asks MusicBrainz about both. The name only counts if most of the files then fit that album.
 
 ## Editions
 
@@ -47,4 +49,4 @@ Files from a recovery tool have lost their folders, and often their names. sleev
 
 ## What it can't know
 
-MusicBrainz is made by people and has gaps and mistakes. Music that isn't in there ends in the inbox, however well it's tagged. sleeve trusts MusicBrainz for names, so a typo over there becomes a typo in your library.
+MusicBrainz is made by people and has gaps and mistakes. Music that isn't in there ends in the inbox, with one exception: if sleeve can ask AcoustID, and that doesn't know the album's songs either, and the tags name every song and count from the first track to the last without a gap, sleeve files it by those tags. Like everything else, you can undo that in History. sleeve trusts MusicBrainz for names, so a typo over there becomes a typo in your library.

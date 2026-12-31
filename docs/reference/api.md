@@ -20,6 +20,7 @@ Everything is JSON under `/api`, same origin, and no login code in the API itsel
 | `GET /api/inbox` | `[Question]`, open ones, oldest first |
 | `POST /api/inbox/{id}/compare` `{link}` | `{release?: Candidate, recording?: {id, title, artist, goes, off}}`, changes nothing |
 | `POST /api/inbox/{id}/answer` | An `Answer`, see below. One question at a time, one after the other |
+| `POST /api/inbox/again` | `{files}`: identifies everything in the inbox once more, except what came back from the attic and what belongs to a running drop |
 | `GET /api/rules`, `DELETE /api/rules/{id}` | `[{id, pattern, artist, uses, created}]` |
 | `GET /api/rules/preview?pattern=…` | `[file name]` in the inbox that the rule would take now (includes the open one) |
 | `GET /api/history?before=id&q=words` | `[Change]`, newest first, up to 100. `before` is the last id you have |

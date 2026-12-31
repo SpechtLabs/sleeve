@@ -19,7 +19,7 @@ import (
 	"github.com/spechtlabs/sleeve/internal/tags"
 )
 
-var audioFile = map[string]bool{".flac": true, ".mp3": true, ".opus": true, ".ogg": true, ".m4a": true}
+var audioFile = map[string]bool{".flac": true, ".mp3": true, ".opus": true, ".ogg": true, ".m4a": true, ".wma": true}
 
 // Scan reads the library as it is on disk. The files are the truth, so this
 // is all it takes to rebuild a lost database, apart from the history.

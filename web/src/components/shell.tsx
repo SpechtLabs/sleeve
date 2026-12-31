@@ -132,6 +132,7 @@ const keyRows: [string[], string][] = [
   [["L"], "Paste a MusicBrainz link"],
   [["T"], "Keep my tags"],
   [["X"], "Move to the attic"],
+  [["S"], "Select several cases"],
   [["Space"], "Play 20 seconds of the file"],
   [["Z"], "Undo the last thing done"],
   [["O"], "Choose files to drop"],

@@ -54,6 +54,17 @@ const shots: Shot[] = [
   { name: "inbox-damaged", path: "/inbox?case=12" },
   { name: "inbox-failed", path: "/inbox?case=13" },
   { name: "inbox-queue", path: "/inbox" },
+  {
+    name: "inbox-pick",
+    path: "/inbox",
+    prepare: async (page) => {
+      await page.getByRole("button", { name: "Select several" }).click();
+      await page
+        .getByRole("checkbox", { name: /^Select all/ })
+        .last()
+        .click();
+    },
+  },
   { name: "inbox-empty", path: "/inbox", cookies: { mock_scene: "empty" } },
   {
     name: "inbox-link",

@@ -240,3 +240,10 @@ func TestLibraryAnswersInSentences(t *testing.T) {
 		t.Errorf("another site may edit: %d", code)
 	}
 }
+
+func TestCheckTheInboxAgain(t *testing.T) {
+	url := start(t)
+	if code, body := ask(t, "POST", url+"/api/inbox/again", ""); code != http.StatusOK || strings.TrimSpace(body) != `{"files":0}` {
+		t.Errorf("%d %s", code, body)
+	}
+}

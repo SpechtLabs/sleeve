@@ -79,3 +79,13 @@ func TestSameMix(t *testing.T) {
 		}
 	}
 }
+
+func TestRepair(t *testing.T) {
+	for in, want := range map[string]string{
+		"PhÃ¤nomen der SchrÃ¤ge": "Phänomen der Schräge", "Phänomen": "Phänomen", "Plain": "Plain", "東京": "東京", "café": "café",
+	} {
+		if got := Repair(in); got != want {
+			t.Errorf("Repair(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

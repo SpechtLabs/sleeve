@@ -42,11 +42,11 @@ File names work on macOS, Linux, Windows and over SMB. `:` becomes ` - `, `"` be
 
 | You drop | In the library |
 | -------- | -------------- |
-| FLAC, MP3, Opus, Ogg Vorbis | The same |
+| FLAC, MP3, Opus, Ogg Vorbis, WMA | The same |
 | AAC, ALAC | The same audio in an `.m4a` file |
 | WAV, AIFF, APE, WavPack | FLAC, without changing a sample |
 | A video | Its audio track, unchanged |
-| WMA and other lossy formats | Nothing yet. The file waits in the inbox, and sleeve says that it can't tag it |
+| Other lossy formats | Nothing yet. The file waits in the inbox, and sleeve says that it can't tag it |
 
 sleeve never converts lossy audio. It recognises files by content, so a wrong or missing extension doesn't matter.
 

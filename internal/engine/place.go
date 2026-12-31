@@ -31,6 +31,7 @@ func (e *Engine) place(ctx context.Context, d *store.Drop, rows []*store.File, d
 		row[x.File] = rows[i]
 	}
 	albums, asks := map[string][]*item{}, map[*match.Group][]*match.Decision{}
+	tagged := map[*match.Group][]*match.Decision{}
 	var singles, loose, copies []*match.Decision
 	for _, x := range ds {
 		if row[x.File].State != store.FileNew {
@@ -42,6 +43,8 @@ func (e *Engine) place(ctx context.Context, d *store.Drop, rows []*store.File, d
 			albums[r.ID] = append(albums[r.ID], &item{row: row[x.File], file: x.File, release: r, fit: x.Fit, evidence: x.Evidence})
 		case match.Single:
 			singles = append(singles, x)
+		case match.Tagged:
+			tagged[x.Group] = append(tagged[x.Group], x)
 		case match.Duplicate:
 			copies = append(copies, x)
 		case match.Ask:
@@ -52,12 +55,18 @@ func (e *Engine) place(ctx context.Context, d *store.Drop, rows []*store.File, d
 			}
 		}
 	}
-	total := len(albums) + len(singles) + len(loose) + len(asks)
+	total := len(albums) + len(tagged) + len(singles) + len(loose) + len(asks)
 	n := 0
 	next := func() { e.step(d, StepShelve, n, total); n++ }
 	for _, items := range inOrder(albums) {
 		next()
 		if err := e.orAsk(ctx, d, items, e.album(ctx, d, items)); err != nil {
+			return err
+		}
+	}
+	for _, g := range sortedGroups(tagged) {
+		next()
+		if err := e.tagged(ctx, d, g, tagged[g], row); err != nil {
 			return err
 		}
 	}

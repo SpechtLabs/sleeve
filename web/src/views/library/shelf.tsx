@@ -1,7 +1,7 @@
 "use client";
 
-import { memo, useEffect, useRef } from "react";
-import { Cover } from "@/components/parts";
+import { memo } from "react";
+import { Cover, Half } from "@/components/parts";
 import { clock, codecName, plural } from "@/lib/format";
 import { type Album, detailsOf } from "@/lib/library";
 import type { Song } from "@/lib/types";
@@ -24,14 +24,6 @@ export function Art({ song, single, className }: { song: Song; single: boolean; 
       src={coverOf(song, single)}
     />
   );
-}
-
-function Half({ all, some, label, onChange }: { all: boolean; some: boolean; label: string; onChange: () => void }) {
-  const box = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (box.current) box.current.indeterminate = some && !all;
-  }, [some, all]);
-  return <input ref={box} type="checkbox" className="check" aria-label={label} checked={all} onChange={onChange} />;
 }
 
 export interface AlbumProps {

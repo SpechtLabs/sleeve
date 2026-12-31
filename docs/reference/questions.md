@@ -17,7 +17,7 @@ Every question in the inbox, why sleeve asks, and what you can answer. [Answer q
 | Does this song belong to the album? | It doesn't fit the album of its folder, or that track is taken | Bonus track, single, a link, attic |
 | Replace your copy with this one? | sleeve can't say which copy is better, or the new one lacks songs | Replace, keep both, keep yours |
 | This file is damaged. Keep it anyway? | Audio is missing or can't be decoded | Keep, a link, attic |
-| sleeve couldn't tag this file | The format isn't supported, or the audio would have changed | Try with other names, attic |
+| sleeve couldn't tag this file | Its format can't hold tags, or the audio would have changed | Try with other names, attic |
 | Back from the attic. Where does it go? | You put back a file that has no old place | Artist and title, a link, attic |
 
 A link is the address of a release or a recording on [musicbrainz.org](https://musicbrainz.org).
@@ -36,6 +36,7 @@ History and the inbox use these sentences:
 | Better than the copy you had: … instead of … | Why a copy was replaced |
 | Your copy of the album was missing this song | A gap was filled |
 | You chose the recording, You confirmed the names | It was your answer |
+| Neither MusicBrainz nor AcoustID knows this album | The tags were complete, so sleeve filed the album by them |
 | Your rule: "…" is by … | A [rule](../guides/rules.md) answered |
 
 ## Keys
@@ -49,6 +50,7 @@ History and the inbox use these sentences:
 | <kbd>L</kbd> | Paste a MusicBrainz link |
 | <kbd>T</kbd> | Keep the tags |
 | <kbd>X</kbd> | Move to the attic |
+| <kbd>S</kbd> | Select several cases in the inbox |
 | <kbd>Space</kbd> | Play 20 seconds of the file |
 | <kbd>Z</kbd> | Undo the last change |
 | <kbd>O</kbd> | Choose files to drop |

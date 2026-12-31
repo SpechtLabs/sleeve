@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { type ReactNode, type RefObject, useId, useMemo, useState } from "react";
 import { Cover, Modal, Note, PlayButton } from "@/components/parts";
+import { answerAll, type Progress } from "@/lib/answers";
 import { send } from "@/lib/client";
 import { baseName, clock, codecName, inWords, plural, quality, when } from "@/lib/format";
 import { splitTitle } from "@/lib/history";
@@ -801,32 +802,18 @@ export function SingleCase({ item, drop, keys, onDone }: CaseProps) {
 
 export function GroupCase({ item, questions, drop, keys, onDone }: CaseProps) {
   const [off, setOff] = useState<number[]>([]);
-  const [progress, setProgress] = useState<{ done: number; total: number }>();
+  const [progress, setProgress] = useState<Progress>();
   const [problem, setProblem] = useState<string>();
   const [all, setAll] = useState(false);
   const rest = leftOut(item, questions);
   const chosen = item.questions.filter((question) => !off.includes(question.id));
   const busy = Boolean(progress);
 
-  // One question at a time, one after the other, as the API asks.
   const run = async (list: Question[], body: (question: Question) => Answer, said: string) => {
     setProblem(undefined);
-    let done = 0;
-    for (const question of list) {
-      setProgress({ done, total: list.length });
-      try {
-        await send("POST", `/api/inbox/${question.id}/answer`, body(question));
-      } catch (cause) {
-        setProgress(undefined);
-        setProblem(
-          `${done} of ${list.length} went through, then “${question.title}” stopped it: ${cause instanceof Error ? cause.message : "no answer"}`,
-        );
-        return;
-      }
-      done += 1;
-    }
-    setProgress(undefined);
-    onDone(said);
+    const went = await answerAll(list, body, setProgress);
+    if (went) setProblem(went);
+    else onDone(said);
   };
   const accept = () =>
     chosen.length &&

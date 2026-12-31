@@ -242,7 +242,7 @@ func flacMD5(path string) string {
 		return ""
 	}
 	start := int64(0)
-	if string(head[:3]) == "ID3" {
+	if string(head[:3]) == id3Mark {
 		start = int64(10 + synchsafe(head[6:10]))
 	}
 	if _, err := fd.ReadAt(head[:4], start); err != nil || string(head[:4]) != "fLaC" {

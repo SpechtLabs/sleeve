@@ -188,7 +188,7 @@ var (
 // the performer is the artist, whoever wrote the song.
 func suggest(f *music.File) Suggestion {
 	s := Suggestion{Artist: f.Tags.Artist, Title: f.Tags.Title, Album: f.Tags.Album, Year: f.Tags.Year()}
-	name := strings.TrimSuffix(path.Base(f.Path), path.Ext(f.Path))
+	name := text.Repair(strings.TrimSuffix(path.Base(f.Path), path.Ext(f.Path)))
 	name = strings.TrimSpace(leading.ReplaceAllString(ripSuffix.ReplaceAllString(name, ""), ""))
 	note, performer := "", ""
 	if m := coverNote.FindStringSubmatch(name); m != nil {
