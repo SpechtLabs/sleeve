@@ -32,7 +32,11 @@ func TestNewLogin(t *testing.T) {
 				t.Setenv(k, "")
 			}
 			var sessions login.Sessions
-			l, err := newLogin(sessions, slog.New(slog.DiscardHandler))
+			c, err := loadConfig(newServeCommand("test"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			l, err := newLogin(c, sessions, slog.New(slog.DiscardHandler))
 			if (err != nil) != tt.wantErr || (l != nil) != tt.wantLogin {
 				t.Errorf("got %v, %v", l, err)
 			}

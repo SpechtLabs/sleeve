@@ -1,26 +1,15 @@
-# sleeve on a Synology NAS. Copy it to /volume1/docker/sleeve/, create the
-# folder data/ next to it, fill in .env, and start it with
-# `docker compose up -d`.
+# sleeve on a Synology NAS. Copy it to /volume1/docker/sleeve/ together with
+# sleeve.yaml, create the folder data/ next to them, fill in .env, and start it
+# with `docker compose up -d`.
 #
-# .env:
-#   SLEEVE_UID=1026            the owner of the music (`id` on the NAS)
+# sleeve.yaml has the settings. .env has the numbers below and the secrets:
+#   SLEEVE_UID=1026             the owner of the music (`id` on the NAS)
 #   SLEEVE_GID=100
-#   SLEEVE_MEDIA=…             the shared folder, /volume1/Media if left out
-#   SLEEVE_ACOUSTID_KEY=…      free, from https://acoustid.org/new-application
-#   SLEEVE_ACOUSTID_USER_KEY=… your own, from https://acoustid.org/api-key
-#   SLEEVE_ACOUSTID_SHARE=true if you want to share the matches you make by hand
-#   SLEEVE_USERS=…             Tailscale logins that may use the page
-#   SLEEVE_ORIGINS=…           the address you open, https://….ts.net
-#   SLEEVE_JELLYFIN_KEY=…      Jellyfin > Dashboard > API keys
-#   SLEEVE_DETAILS=true        to look up genre, tempo and mood
-#   SLEEVE_SONG_IDS=true       if you use Navidrome, so playlists survive new names
-#
-# sleeve can also sign people in itself, with an OpenID Connect provider such as
-# tsidp. Then it doesn't have to believe the header that Tailscale Serve sets:
-#   SLEEVE_OIDC_ISSUER=…         https://idp.….ts.net
-#   SLEEVE_OIDC_CLIENT_ID=…
-#   SLEEVE_OIDC_CLIENT_SECRET=…
-#   SLEEVE_OIDC_GROUPS=…         groups that may use the page
+#   SLEEVE_MEDIA=…              the shared folder, /volume1/Media if left out
+#   SLEEVE_ACOUSTID_KEY=…       free, from https://acoustid.org/new-application
+#   SLEEVE_ACOUSTID_USER_KEY=…  your own, from https://acoustid.org/api-key
+#   SLEEVE_JELLYFIN_KEY=…       Jellyfin > Dashboard > API keys
+#   SLEEVE_OIDC_CLIENT_SECRET=… if sleeve signs people in itself
 services:
   sleeve:
     image: ${SLEEVE_IMAGE:-ghcr.io/spechtlabs/sleeve:latest}
@@ -28,8 +17,8 @@ services:
     restart: unless-stopped
     user: "${SLEEVE_UID:?the owner of the music}:${SLEEVE_GID:?the group of the music}"
     # Only this machine can connect. Tailscale Serve passes requests on and
-    # says who is asking. Without the sign-in above, everything that reaches
-    # the port directly could claim to be you.
+    # says who is asking. Without a sign-in, everything that reaches the port
+    # directly could claim to be you.
     ports:
       - "127.0.0.1:8337:8337"
     extra_hosts:
@@ -40,22 +29,10 @@ services:
       - ${SLEEVE_MEDIA:-/volume1/Media}:/media
       # The database. Never put it on a network share.
       - ./data:/data
+      - ./sleeve.yaml:/etc/sleeve/sleeve.yaml:ro
+    env_file: [.env]
     environment:
       TZ: ${TZ:-Europe/Berlin}
-      SLEEVE_ACOUSTID_KEY: ${SLEEVE_ACOUSTID_KEY:-}
-      SLEEVE_ACOUSTID_USER_KEY: ${SLEEVE_ACOUSTID_USER_KEY:-}
-      SLEEVE_ACOUSTID_SHARE: ${SLEEVE_ACOUSTID_SHARE:-}
-      SLEEVE_USERS: ${SLEEVE_USERS:-}
-      SLEEVE_ORIGINS: ${SLEEVE_ORIGINS:-}
-      SLEEVE_OIDC_ISSUER: ${SLEEVE_OIDC_ISSUER:-}
-      SLEEVE_OIDC_CLIENT_ID: ${SLEEVE_OIDC_CLIENT_ID:-}
-      SLEEVE_OIDC_CLIENT_SECRET: ${SLEEVE_OIDC_CLIENT_SECRET:-}
-      SLEEVE_OIDC_GROUPS: ${SLEEVE_OIDC_GROUPS:-}
-      SLEEVE_JELLYFIN_URL: ${SLEEVE_JELLYFIN_URL:-http://host.docker.internal:8096}
-      SLEEVE_JELLYFIN_KEY: ${SLEEVE_JELLYFIN_KEY:-}
-      SLEEVE_JELLYFIN_PATH: ${SLEEVE_JELLYFIN_PATH:-/data/media/Music}
-      SLEEVE_DETAILS: ${SLEEVE_DETAILS:-}
-      SLEEVE_SONG_IDS: ${SLEEVE_SONG_IDS:-}
     read_only: true
     tmpfs:
       - /tmp

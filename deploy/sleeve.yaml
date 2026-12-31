@@ -1,0 +1,33 @@
+# sleeve's settings. Keys and passwords belong into .env, not here, so this
+# file can go into a repository. After a change: docker compose restart sleeve
+# Everything is explained at https://sleeve.specht-labs.de/reference/settings/
+
+# The address you open. sleeve refuses requests from other sites.
+origins:
+  - https://sleeve.your-tailnet.ts.net
+
+# Who may use the page: Tailscale logins, or with the sign-in below email
+# addresses. An empty list lets everybody in who reaches the port.
+users: []
+
+# Lets sleeve sign people in itself, with an OpenID Connect provider such as
+# tsidp. The secret is $SLEEVE_OIDC_CLIENT_SECRET.
+# oidc:
+#   issuer: https://idp.your-tailnet.ts.net
+#   client_id: your-client-id
+#   groups: [sleeve-users]
+
+# Tells Jellyfin what's new, once $SLEEVE_JELLYFIN_KEY is set.
+jellyfin:
+  url: http://host.docker.internal:8096
+  path: /data/media/Music # the library as Jellyfin's container sees it
+
+# Passes the matches you make by hand on to AcoustID.
+acoustid:
+  share: false
+
+# Looks up genre, tempo and mood.
+details: false
+
+# Gives songs a permanent ID, so Navidrome's playlists survive new names.
+song_ids: false

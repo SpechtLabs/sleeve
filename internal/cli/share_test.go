@@ -4,6 +4,8 @@ import (
 	"log/slog"
 	"path/filepath"
 	"testing"
+
+	"github.com/spf13/cobra"
 )
 
 func TestSharingNeedsBothKeys(t *testing.T) {
@@ -25,8 +27,14 @@ func TestSharingNeedsBothKeys(t *testing.T) {
 			t.Setenv("SLEEVE_ACOUSTID_KEY", c.key)
 			t.Setenv("SLEEVE_ACOUSTID_USER_KEY", c.user)
 			root := t.TempDir()
-			s := settings{library: filepath.Join(root, "Music"), work: filepath.Join(root, "work"), data: filepath.Join(root, "data"), workers: 1, offline: c.offline}
-			e, closeAll, err := s.open(t.Context(), slog.New(slog.DiscardHandler))
+			cmd, s := &cobra.Command{}, settings{offline: c.offline}
+			s.flags(cmd)
+			s.offline = c.offline
+			cmd.SetContext(t.Context())
+			if err := cmd.ParseFlags([]string{"--library", filepath.Join(root, "Music"), "--work", filepath.Join(root, "work"), "--data", filepath.Join(root, "data"), "--workers", "1"}); err != nil {
+				t.Fatal(err)
+			}
+			e, closeAll, err := s.open(cmd, slog.New(slog.DiscardHandler))
 			if (err != nil) != c.wantErr {
 				t.Fatalf("error %v", err)
 			}

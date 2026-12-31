@@ -18,18 +18,21 @@ docker compose logs --tail 50 sleeve
 | ------------ | ------- |
 | `can't use the folders` | The library and `.sleeve` have to be writable and on one mount. Mount their common parent, not the two folders. For `permission denied`, compare `SLEEVE_UID` with the owner that `ls -ln` shows |
 | `can't open the database` | `data` has to belong to `SLEEVE_UID` and lie on a local disk |
-| `can't use $SLEEVE_ORIGINS` | Write the full address with `https://` |
+| `can't use the origins` | Write the full address with `https://` |
+| `sleeve.yaml is a folder` | Docker made it, because the file was missing when the container started. Remove the folder and write the file |
+| `has a setting that sleeve doesn't know` | A typo in `sleeve.yaml`, or a line that isn't indented |
+| `doesn't belong into` | Keys and passwords go into `.env` |
 | Nothing after the AcoustID line | It's reading your library for the first time. Open the page to see [how far it is](existing-library.md) |
 
 ## The page doesn't open
 
 - **On the server**, `curl http://127.0.0.1:8337/healthz` has to print `ok`. If it does, the problem is the proxy in front.
 - **Tailscale Service:** the console has to show the machine as serving. *Some required ports are missing* means that the service lists another port than the machine offers; see [Open it to yourself only](access.md#under-a-name-of-its-own).
-- **"You're signed in as someone sleeve doesn't know"**: the login isn't in `SLEEVE_USERS`. Tagged devices have no login, so sleeve can't let them in.
-- **"sleeve doesn't know you"** after a sign-in: the token has none of the groups in `SLEEVE_OIDC_GROUPS`, and the person isn't in `SLEEVE_USERS`. sleeve's log names who tried.
-- **"The sign-in service doesn't answer"**: the container can't reach `SLEEVE_OIDC_ISSUER`. The log has the reason.
-- **The provider complains about the redirect address**: it has to be `SLEEVE_ORIGINS` plus `/auth/callback`, letter for letter.
-- **The page opens, but every action fails**: `SLEEVE_ORIGINS` doesn't match the address in your browser, or a proxy changes the host name.
+- **"You're signed in as someone sleeve doesn't know"**: the login isn't under `users`. Tagged devices have no login, so sleeve can't let them in.
+- **"sleeve doesn't know you"** after a sign-in: the token has none of the groups under `oidc.groups`, and the person isn't under `users`. sleeve's log names who tried.
+- **"The sign-in service doesn't answer"**: the container can't reach `oidc.issuer`. The log has the reason.
+- **The provider complains about the redirect address**: it has to be the address under `origins` plus `/auth/callback`, letter for letter.
+- **The page opens, but every action fails**: `origins` doesn't match the address in your browser, or a proxy changes the host name.
 
 ## A drop is paused
 
@@ -57,7 +60,7 @@ The library is unchanged and the files are safe. Press **Try again**; if it fail
 
 ## Songs are missing in Jellyfin
 
-Look for `Jellyfin` in the log. If there's nothing, `SLEEVE_JELLYFIN_PATH` is probably not the path that Jellyfin uses. A manual scan in Jellyfin finds the music either way.
+Look for `Jellyfin` in the log. If there's nothing, `jellyfin.path` is probably not the path that Jellyfin uses. A manual scan in Jellyfin finds the music either way.
 
 ## Songs vanish from Navidrome playlists
 

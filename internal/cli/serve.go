@@ -5,15 +5,13 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"os"
 	"path/filepath"
-	"strconv"
-	"strings"
 	"time"
 
 	humane "github.com/sierrasoftworks/humane-errors-go"
 	"github.com/spf13/cobra"
 
+	"github.com/spechtlabs/sleeve/internal/engine"
 	"github.com/spechtlabs/sleeve/internal/jellyfin"
 	"github.com/spechtlabs/sleeve/internal/login"
 	"github.com/spechtlabs/sleeve/internal/server"
@@ -21,30 +19,40 @@ import (
 )
 
 func newServeCommand(version string) *cobra.Command {
-	s, listen := &settings{version: version}, ""
+	s := &settings{version: version}
 	cmd := &cobra.Command{
 		Use:   "serve",
 		Short: "Run the web page and work on drops",
 		Args:  cobra.NoArgs,
-		RunE:  func(cmd *cobra.Command, _ []string) error { return serve(cmd, s, listen, version) },
+		RunE:  func(cmd *cobra.Command, _ []string) error { return serve(cmd, s, version) },
 	}
 	s.flags(cmd)
-	cmd.Flags().StringVar(&listen, "listen", env("SLEEVE_LISTEN", "127.0.0.1:8337"), "address of the web page ($SLEEVE_LISTEN)")
+	cmd.Flags().String(keyListen, listenDefault, "address of the web page ($SLEEVE_LISTEN)")
 	return cmd
 }
 
-func list(name string) []string {
-	return strings.FieldsFunc(os.Getenv(name), func(r rune) bool { return r == ',' || r == ' ' })
-}
+const listenDefault = "127.0.0.1:8337" // the image listens to everybody
 
 const goodbye = 10 * time.Second
 
+// announce lets the engine tell Jellyfin what's new, if there is one.
+func (s *settings) announce(e *engine.Engine, log *slog.Logger) {
+	url, key, path := s.text(keyJellyfin), s.text(keyJellyfinKey), s.text(keyJellyfinPath)
+	if url == "" || key == "" {
+		return
+	}
+	if path == "" {
+		path = s.text(keyLibrary)
+	}
+	e.Notify = jellyfin.New(url, key, path, log)
+}
+
 // newLogin returns nothing if no provider is set. One forgotten setting must not
 // leave the page open, so it's all of them or an error.
-func newLogin(sessions login.Sessions, log *slog.Logger) (*login.Login, error) {
+func newLogin(c *config, sessions login.Sessions, log *slog.Logger) (*login.Login, error) {
 	cfg := login.Config{
-		Issuer: os.Getenv("SLEEVE_OIDC_ISSUER"), ClientID: os.Getenv("SLEEVE_OIDC_CLIENT_ID"), ClientSecret: os.Getenv("SLEEVE_OIDC_CLIENT_SECRET"),
-		Groups: list("SLEEVE_OIDC_GROUPS"), Users: list("SLEEVE_USERS"), Origins: list("SLEEVE_ORIGINS"),
+		Issuer: c.text(keyIssuer), ClientID: c.text(keyClientID), ClientSecret: c.text(keyClientProof),
+		Groups: c.list(keyGroups), Users: c.list(keyUsers), Origins: c.list(keyOrigins),
 	}
 	if cfg.Issuer == "" && cfg.ClientID == "" && cfg.ClientSecret == "" && len(cfg.Groups) == 0 {
 		return nil, nil //nolint:nilnil // no sign-in is a valid setup
@@ -52,42 +60,39 @@ func newLogin(sessions login.Sessions, log *slog.Logger) (*login.Login, error) {
 	l, err := login.New(cfg, sessions, log)
 	if err != nil {
 		return nil, humane.Wrap(err, "can't set up the sign-in",
-			"Set $SLEEVE_OIDC_ISSUER, $SLEEVE_OIDC_CLIENT_ID, $SLEEVE_OIDC_CLIENT_SECRET and $SLEEVE_ORIGINS.",
-			"Say who may come in with $SLEEVE_OIDC_GROUPS or $SLEEVE_USERS.")
+			"Set oidc.issuer, oidc.client_id and origins in the settings file, and $SLEEVE_OIDC_CLIENT_SECRET.",
+			"Say who may come in with oidc.groups or users.")
 	}
 	return l, nil
 }
 
-func serve(cmd *cobra.Command, s *settings, listen, version string) error {
+func serve(cmd *cobra.Command, s *settings, version string) error {
 	log := slog.New(slog.NewTextHandler(cmd.ErrOrStderr(), nil))
 	ctx, cancel := context.WithCancel(cmd.Context())
 	defer cancel()
-	e, done, err := s.open(ctx, log)
+	e, done, err := s.open(cmd, log)
 	if err != nil {
 		return err
 	}
 	defer done()
-	if u, k := os.Getenv("SLEEVE_JELLYFIN_URL"), os.Getenv("SLEEVE_JELLYFIN_KEY"); u != "" && k != "" {
-		e.Notify = jellyfin.New(u, k, env("SLEEVE_JELLYFIN_PATH", s.library), log)
-	}
-	giveIDs := false
-	if v := os.Getenv("SLEEVE_SONG_IDS"); v != "" {
-		if giveIDs, err = strconv.ParseBool(v); err != nil {
-			return humane.New("$SLEEVE_SONG_IDS is neither true nor false", "Set it to true to give every song a permanent ID, or leave it out.")
-		}
-	}
-	if os.Getenv("SLEEVE_ACOUSTID_KEY") == "" {
-		log.WarnContext(ctx, "no AcoustID key: files without good tags will wait in the inbox. Get a free key and set $SLEEVE_ACOUSTID_KEY")
-	} else if os.Getenv("SLEEVE_ACOUSTID_USER_KEY") == "" {
-		log.WarnContext(ctx, "no AcoustID user key: from 2027 on, AcoustID refuses lookups without one. Copy yours from https://acoustid.org/api-key and set $SLEEVE_ACOUSTID_USER_KEY")
-	}
-	signIn, err := newLogin(e.DB, log)
+	listen := s.text(keyListen)
+	s.announce(e, log)
+	giveIDs, err := s.yes(keySongIDs)
 	if err != nil {
 		return err
 	}
-	h, err := server.New(server.Config{Users: list("SLEEVE_USERS"), Origins: list("SLEEVE_ORIGINS"), Version: version, Login: signIn}, e, web.NewHandler(), log)
+	if s.text(keyAcoustID) == "" {
+		log.WarnContext(ctx, "no AcoustID key: files without good tags will wait in the inbox. Get a free key and set $SLEEVE_ACOUSTID_KEY")
+	} else if s.text(keyAcoustIDUser) == "" {
+		log.WarnContext(ctx, "no AcoustID user key: from 2027 on, AcoustID refuses lookups without one. Copy yours from https://acoustid.org/api-key and set $SLEEVE_ACOUSTID_USER_KEY")
+	}
+	signIn, err := newLogin(s.config, e.DB, log)
 	if err != nil {
-		return humane.Wrap(err, "can't use $SLEEVE_ORIGINS", "Write full addresses, such as https://sleeve.example.ts.net.")
+		return err
+	}
+	h, err := server.New(server.Config{Users: s.list(keyUsers), Origins: s.list(keyOrigins), Version: version, Login: signIn}, e, web.NewHandler(), log)
+	if err != nil {
+		return humane.Wrap(err, "can't use the origins", "Write full addresses, such as https://sleeve.example.ts.net.")
 	}
 	page := &server.Waiting{}
 	srv := &http.Server{Addr: listen, Handler: page, ReadHeaderTimeout: goodbye, BaseContext: nil}
@@ -117,8 +122,8 @@ func serve(cmd *cobra.Command, s *settings, listen, version string) error {
 				failed <- err
 			}
 		}()
-		go func() { failed <- e.Backups(ctx, filepath.Join(s.data, "backup")) }()
-		log.InfoContext(ctx, "sleeve is ready", slog.String("address", listen), slog.Int("users", len(list("SLEEVE_USERS"))), slog.Bool("sign_in", signIn != nil))
+		go func() { failed <- e.Backups(ctx, filepath.Join(s.text(keyData), "backup")) }()
+		log.InfoContext(ctx, "sleeve is ready", slog.String("address", listen), slog.Int("users", len(s.list(keyUsers))), slog.Bool("sign_in", signIn != nil))
 	}()
 	select {
 	case <-ctx.Done():

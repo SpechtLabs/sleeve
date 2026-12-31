@@ -22,6 +22,11 @@ mkdir -p "$dir/media" "$dir/data"
 docker run --rm --entrypoint ffmpeg "$image" -v error \
   -f lavfi -i "anoisesrc=d=20:c=pink:r=44100:seed=7" -ac 2 -f flac - >"$dir/song.flac"
 
+printf 'workers: 1\nusers: [ines@example.com]\n' >"$dir/sleeve.yaml"
+chmod 644 "$dir/sleeve.yaml"
+mount="$dir/sleeve.yaml:/etc/sleeve/sleeve.yaml:ro"
+grep -q "^users .*ines@example.com .*/etc/sleeve/sleeve.yaml" <<<"$(docker run --rm -v "$mount" "$image" config)" || { echo "it doesn't read its settings file" >&2; exit 1; }
+
 docker run -d --name "$name" --user "$(id -u):$(id -g)" --read-only --tmpfs /tmp --cap-drop ALL \
   -p "127.0.0.1:$port:8337" -v "$dir/media:/media" -v "$dir/data:/data" "$image" serve --listen 0.0.0.0:8337 --offline >/dev/null
 

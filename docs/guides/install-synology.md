@@ -47,23 +47,22 @@ It works on Intel, AMD and ARM models. To stay on one version, set `SLEEVE_IMAGE
 
 ## 4. Write the settings
 
-Copy [compose.yaml](https://github.com/SpechtLabs/sleeve/blob/main/deploy/compose.yaml) to `/volume1/docker/sleeve/` and create `.env` next to it:
+Copy [compose.yaml](https://github.com/SpechtLabs/sleeve/blob/main/deploy/compose.yaml) and [sleeve.yaml](https://github.com/SpechtLabs/sleeve/blob/main/deploy/sleeve.yaml) to `/volume1/docker/sleeve/`. The second one has the settings: put your address under `origins` and yourself under `users`, as [the next guide](access.md) explains.
+
+Numbers and keys go into `.env` next to them:
 
 ```shell
 SLEEVE_UID=1026
 SLEEVE_GID=100
 SLEEVE_ACOUSTID_KEY=your-key
 SLEEVE_ACOUSTID_USER_KEY=your-other-key
-SLEEVE_USERS=you@example.com
-SLEEVE_ORIGINS=https://sleeve.your-tailnet.ts.net
 ```
 
 - `SLEEVE_UID` and `SLEEVE_GID` are the numbers from step 2.
 - `SLEEVE_ACOUSTID_KEY` lets sleeve recognise music by its sound. [Register an application](https://acoustid.org/new-application) to get one for free.
 - `SLEEVE_ACOUSTID_USER_KEY` is the personal key from [your AcoustID profile](https://acoustid.org/api-key). AcoustID wants both from 2027 on.
-- `SLEEVE_USERS` and `SLEEVE_ORIGINS` belong to [the next guide](access.md).
 
-The file holds keys, so keep it to yourself: `chmod 600 .env`. If your shared folder isn't `/volume1/Media`, set `SLEEVE_MEDIA`. The [settings reference](../reference/settings.md) has the rest.
+`.env` holds keys, so keep it to yourself: `chmod 600 .env`. If your shared folder isn't `/volume1/Media`, set `SLEEVE_MEDIA`. The [settings reference](../reference/settings.md) has the rest.
 
 ::: tip Try it beside your library first
 Set `SLEEVE_MEDIA=/volume1/docker/sleeve/try` and create that folder, owned by the same user. sleeve then works on an empty library that neither Jellyfin nor Drive knows about. To switch over, stop the container, remove the setting and empty `data/`.

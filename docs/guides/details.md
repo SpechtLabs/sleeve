@@ -12,13 +12,13 @@ It's off until you switch it on.
 
 ## Switch it on
 
-Add this to `.env`:
+In `sleeve.yaml`:
 
-```shell
-SLEEVE_DETAILS=true
+```yaml
+details: true
 ```
 
-Then run `docker compose up -d`.
+Then run `docker compose restart sleeve`.
 
 sleeve now goes through your library, in the background and only once. No file changes yet. AcousticBrainz can take half a minute per answer, so a library of 3,000 songs needs an hour or two. The Library page shows how far it is.
 

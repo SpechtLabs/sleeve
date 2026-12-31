@@ -43,4 +43,4 @@ Stop the container, move `sleeve.db` and the files next to it away, and start it
 
 ## Move to another machine
 
-Stop sleeve, copy the media folder with `.sleeve` in it, `data/`, `compose.yaml` and `.env`, and start it there. The paths inside the container stay the same, so nothing has to be converted.
+Stop sleeve, copy the media folder with `.sleeve` in it, `data/`, `compose.yaml`, `sleeve.yaml` and `.env`, and start it there. The paths inside the container stay the same, so nothing has to be converted.
