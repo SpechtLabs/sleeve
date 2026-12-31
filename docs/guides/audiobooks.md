@@ -32,6 +32,8 @@ In Jellyfin, add that folder as a library of the content type **Books**. If Jell
 | Nobody knows it, it's at least 20 minutes long, and most of it sounds like talking | Moves it |
 | Nobody knows it, and about half of it sounds like talking | Asks you |
 
+The folder is called `Author/Title`, as far as the tags agree on them, or else like the folder you dropped. Loose files without a folder get one named after the file; "Part 1" and "Part 2" of the same title share it.
+
 Tags, file names and disc folders stay as they came, down to the last byte. If exactly the same file is among your audiobooks already, sleeve keeps that one and drops the new copy.
 
 ## Correct it

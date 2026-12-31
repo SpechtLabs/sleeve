@@ -1,6 +1,7 @@
 package match
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/spechtlabs/sleeve/internal/music"
@@ -53,5 +54,30 @@ func TestIsBook(t *testing.T) {
 	}
 	if r.ReleaseGroup.SecondaryTypes = []string{"Audio drama"}; !IsBook(r) {
 		t.Error("a radio play is a book")
+	}
+}
+
+func TestPilesWithoutAFolder(t *testing.T) {
+	names := []string{"Night Ferry.mp3", "The Low Tide (Part 1 of 2).mp3", "The Low Tide (Part 2 of 2).mp3", "01 Dawn.mp3", "02 - Dusk.mp3", "1984.mp3", "20.000 Fathoms.mp3", "Slipway Teil 3.mp3", "Part 4.mp3", "Harbor/One.mp3", "Harbor/Two.mp3"}
+	var files []*music.File
+	for _, n := range names {
+		files = append(files, &music.File{Path: n})
+	}
+	sizes := func(drop string) (out []int) {
+		for _, g := range Piles(files, drop) {
+			out = append(out, len(g.Units))
+		}
+		return out
+	}
+	if got := sizes("Pile of 11 files"); !slices.Equal(got, []int{1, 2, 2, 1, 1, 1, 1, 2}) {
+		t.Errorf("a pile: %v", got)
+	}
+	if got := sizes("Night Ferry"); !slices.Equal(got, []int{9, 2}) {
+		t.Errorf("a folder: %v", got)
+	}
+	for i, want := range map[int]string{0: "Night Ferry", 1: "The Low Tide", 7: "Slipway", 8: "Part 4"} {
+		if got := FileTitle(files[i]); got != want {
+			t.Errorf("%s: %q", names[i], got)
+		}
 	}
 }

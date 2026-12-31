@@ -87,7 +87,7 @@ func (e *Engine) labeledBooks(ctx context.Context, d *store.Drop, rows []*store.
 		}
 	}
 	groups, singles := match.Groups(fresh)
-	groups = append(groups, match.Piles(singles)...)
+	groups = append(groups, match.Piles(singles, d.Name)...)
 	for _, g := range groups {
 		why := match.Labeled(g, d.Name)
 		if why == "" {
@@ -144,7 +144,7 @@ func (e *Engine) hiddenBooks(ctx context.Context, d *store.Drop, ds []*match.Dec
 		groups[x.Group] = append(groups[x.Group], x)
 	}
 	piles := map[*match.Group]bool{} // held together by nothing but their folder
-	for _, g := range match.Piles(loose) {
+	for _, g := range match.Piles(loose, d.Name) {
 		piles[g] = len(g.Files()) > 1
 		for _, f := range g.Files() {
 			groups[g] = append(groups[g], of[f])
@@ -243,7 +243,7 @@ func (e *Engine) talking(ctx context.Context, files []*music.File, pile bool) (f
 // and is answered right away: that way, undoing the move opens it again.
 func (e *Engine) takeBook(ctx context.Context, d *store.Drop, b *book, candidates []candidateInfo) error {
 	q := &question{
-		Why: match.WhyNoCandidate, Title: bookTitle(d, b.group), Book: b.why, Candidates: candidates,
+		Why: match.WhyNoCandidate, Title: bookTitle(d, b.group, b.files), Book: b.why, Candidates: candidates,
 		Suggestion: Suggestion{Artist: b.group.Artist, Album: b.group.Album, Year: b.group.Year},
 	}
 	if err := e.ask(ctx, d, q, b.rows, b.files); err != nil || q.id == 0 {
@@ -254,14 +254,23 @@ func (e *Engine) takeBook(ctx context.Context, d *store.Drop, b *book, candidate
 	return e.shelveBook(ctx, d, &store.Change{Title: q.Title, Answers: q.id, Evidence: []string{b.why}}, b.rows, b.files)
 }
 
-func bookTitle(d *store.Drop, g *match.Group) string {
+func bookTitle(d *store.Drop, g *match.Group, files []*music.File) string {
 	switch {
 	case g.Album == "" || match.IsDisc(g.Album):
-		return d.Name
+		return dropName(d, files)
 	case g.Artist == "" || nobody.MatchString(g.Artist):
 		return g.Album
 	}
 	return g.Artist + " - " + g.Album
+}
+
+// dropName is the name of the drop, or that of its first file if the drop has
+// none: "Pile of 2 files" is no title.
+func dropName(d *store.Drop, files []*music.File) string {
+	if match.Nameless(d.Name) {
+		return match.FileTitle(files[0])
+	}
+	return strings.TrimSuffix(d.Name, path.Ext(files[0].Path))
 }
 
 // shelveBook moves files to the audiobooks as they are: no new tags, no new
@@ -317,7 +326,7 @@ func (e *Engine) shelveBook(ctx context.Context, d *store.Drop, c *store.Change,
 
 // bookFolder names the folder of an audiobook, and the place of every file in
 // it. Author and title come from the tags if all files agree, or else from the
-// folder that was dropped.
+// folder that was dropped, or else from the first file's name.
 func bookFolder(d *store.Drop, files []*music.File) (dir string, inside []string) {
 	common := path.Dir(files[0].Path)
 	for _, f := range files {
@@ -345,7 +354,7 @@ func bookFolder(d *store.Drop, files []*music.File) (dir string, inside []string
 		if common != "." {
 			return common, inside
 		}
-		return library.Name(strings.TrimSuffix(d.Name, path.Ext(files[0].Path))), inside
+		return library.Name(dropName(d, files)), inside
 	}
 	author := agreed(func(t *music.Tags) string { return t.AlbumArtist })
 	if author == "" {
