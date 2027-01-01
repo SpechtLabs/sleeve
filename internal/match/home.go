@@ -78,7 +78,6 @@ func (m *Matcher) Home(ctx context.Context, s *Song, have []Shelf) (*Spot, error
 			return nil, err
 		}
 		for _, wide := range []bool{false, true} {
-			before := len(all)
 			for i := range found {
 				r := &found[i]
 				if !fitsLength(s.Seconds, r.Length, wide) || wide && !text.SameVersion(s.Title, r.Title) {
@@ -88,8 +87,8 @@ func (m *Matcher) Home(ctx context.Context, s *Song, have []Shelf) (*Spot, error
 					all = put(all, &r.Releases[k], s, false)
 				}
 			}
-			if len(all) > before {
-				break
+			if slices.ContainsFunc(all, func(a *album) bool { return a.rank <= onAlbum }) {
+				break // or else the record may be a few seconds further away than the best-of
 			}
 		}
 	}

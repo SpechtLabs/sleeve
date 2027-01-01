@@ -52,6 +52,7 @@ const (
 	clearlyHeard   = 0.93 // enough for a song with a few seconds more or less
 	videoSecs      = 45   // a video has an intro or an end that the record lacks
 	videoShare     = 0.25
+	liveSecs       = 15.0
 	albumFiles     = 5       // that many files with one album title are an album, and not single songs
 	longestSong    = 15 * 60 // a mix, a show or a book needs a person
 )
@@ -389,7 +390,7 @@ func (m *Matcher) byName(ctx context.Context, f *music.File, d *Decision) error 
 			continue
 		}
 		slices.SortStableFunc(rs, func(a, b musicbrainz.Recording) int {
-			return cmp.Compare(abs(f.Duration-float64(a.Length)/1000), abs(f.Duration-float64(b.Length)/1000))
+			return cmp.Compare(distance(f, &n, &a), distance(f, &n, &b))
 		})
 		r := &rs[0]
 		if fitsLength(f.Duration, r.Length, false) {
@@ -424,6 +425,17 @@ func (m *Matcher) byName(ctx context.Context, f *music.File, d *Decision) error 
 		d.Evidence = []string{"The tags name artist and title, and nothing speaks against them"}
 	}
 	return nil
+}
+
+// distance is how far the lengths are apart. A recording that's only on live
+// albums has to fit clearly better if the file doesn't say that it's live.
+func distance(f *music.File, n *Names, r *musicbrainz.Recording) float64 {
+	d := abs(f.Duration - float64(r.Length)/1000)
+	studio := func(x musicbrainz.Release) bool { return !slices.Contains(x.ReleaseGroup.SecondaryTypes, "Live") }
+	if len(r.Releases) > 0 && !slices.ContainsFunc(r.Releases, studio) && !text.Versions(n.Title)["live"] {
+		d += liveSecs
+	}
+	return d
 }
 
 // otherSong says whether the sound is another song by the same artist. Then

@@ -6,6 +6,7 @@ import (
 
 	"github.com/spechtlabs/sleeve/internal/itunes"
 	"github.com/spechtlabs/sleeve/internal/music"
+	"github.com/spechtlabs/sleeve/internal/musicbrainz"
 )
 
 func TestRead(t *testing.T) {
@@ -68,5 +69,28 @@ func TestListedPrefersTheArtistsOwnAlbum(t *testing.T) {
 	m.Store = m.Store.(shop)[:3]
 	if got, _ = m.Listed(t.Context(), &Song{Artist: "Odile Marrow", Title: "Slow Water", Seconds: 201}); got != nil {
 		t.Errorf("a best-of or a sampler isn't the album: %+v", got)
+	}
+}
+
+func TestTheRecordBeatsALiveAlbum(t *testing.T) {
+	f := &music.File{Duration: 212}
+	rec := func(secs int, kinds ...string) *musicbrainz.Recording {
+		r := musicbrainz.Release{}
+		r.ReleaseGroup.SecondaryTypes = kinds
+		return &musicbrainz.Recording{Length: secs * 1000, Releases: []musicbrainz.Release{r}}
+	}
+	n := Names{"Odile Marrow", "Slow Water"}
+	if distance(f, &n, rec(216, "Live")) < distance(f, &n, rec(202)) {
+		t.Error("a video with an intro became a concert")
+	}
+	n.Title = "Slow Water (live)"
+	if distance(f, &n, rec(216, "Live")) > distance(f, &n, rec(202)) {
+		t.Error("a concert became the record")
+	}
+}
+
+func TestASingleInTheShopIsNoAlbum(t *testing.T) {
+	if r := storeRank(&itunes.Song{Artist: "Odile Marrow", Title: "Slow Water", Album: "Slow Water", Tracks: 4}); r != nowhere {
+		t.Errorf("rank %d", r)
 	}
 }

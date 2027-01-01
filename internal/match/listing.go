@@ -17,6 +17,9 @@ type Catalog interface {
 	Released(ctx context.Context, album int64) (string, error)
 }
 
+// fewTracks is less than an album has.
+const fewTracks = 6
+
 var (
 	// "(Deluxe Edition)" or "[2022 Remaster]": the same album to most people.
 	storeExtras = regexp.MustCompile(`(?i)\s*[(\[][^()\[\]]*\b(edition|version|remaster(ed)?|deluxe|bonus|expanded|anniversary|explicit)\b[^()\[\]]*[)\]]`)
@@ -57,6 +60,8 @@ func storeRank(s *itunes.Song) int {
 	switch {
 	case s.AlbumArtist != "" && !playedBy([]string{s.AlbumArtist}, s.Artist):
 		return nowhere
+	case s.Tracks < fewTracks && text.Key(StoreAlbum(s.Album)) == text.Key(s.Title):
+		return nowhere // a single, even if the store doesn't call it that
 	case s.Tracks == 0 || strings.HasSuffix(strings.ToLower(s.Album), " - single"), s.Tracks < 3:
 		return nowhere
 	case collection.MatchString(s.Album) || text.Versions(s.Album)["live"] && !text.Versions(s.Title)["live"]:
