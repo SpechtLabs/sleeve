@@ -381,7 +381,7 @@ func (e *Engine) answer(ctx context.Context, d *store.Drop, q *store.Question, a
 		it := &item{row: rows[0], file: files[0], set: library.SingleTags(r, files[0].Tags.Year()), evidence: []string{"You chose the recording"}}
 		done, err := e.fillsGap(ctx, d, it, r)
 		if !done && err == nil {
-			err = e.shelveSingle(ctx, d, it)
+			err = e.shelveSong(ctx, d, it)
 		}
 		if err == nil {
 			e.share(ctx, chosen{row: rows[0], file: files[0], recording: r.ID, length: r.Length, direct: true})
@@ -515,7 +515,7 @@ func (e *Engine) answerTags(ctx context.Context, d *store.Drop, a *Answer, rows 
 	defer e.mu.Unlock()
 	if a.Album == "" {
 		for _, it := range items {
-			if err := e.shelveSingle(ctx, d, it); err != nil {
+			if err := e.shelveSong(ctx, d, it); err != nil {
 				return err
 			}
 		}

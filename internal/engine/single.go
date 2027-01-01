@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -12,6 +13,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/spechtlabs/sleeve/internal/acoustid"
 	"github.com/spechtlabs/sleeve/internal/library"
 	"github.com/spechtlabs/sleeve/internal/match"
 	"github.com/spechtlabs/sleeve/internal/music"
@@ -21,11 +23,14 @@ import (
 	"github.com/spechtlabs/sleeve/internal/text"
 )
 
-// single places a song without its album.
+// single places a song that came without its album.
 func (e *Engine) single(ctx context.Context, d *store.Drop, row *store.File, x *match.Decision) error {
 	r, err := e.MB.Recording(ctx, x.Recording.ID)
 	if errors.Is(err, musicbrainz.ErrNotFound) { // AcoustID remembers recordings that MusicBrainz deleted
 		return &fileError{fmt.Errorf("MusicBrainz doesn't know the recording %s anymore", x.Recording.ID)}
+	}
+	if e.Store != nil && errors.Is(err, music.ErrUnreachable) { // AcoustID said who it is, and the other catalog may know the rest
+		r, err = heardAs(x.Recording), nil
 	}
 	if err != nil {
 		return fmt.Errorf("ask about %s: %w", row.Path, err)
@@ -36,7 +41,100 @@ func (e *Engine) single(ctx context.Context, d *store.Drop, row *store.File, x *
 	if done, err := e.fillsGap(ctx, d, it, r); done || err != nil {
 		return err
 	}
-	return e.shelveSingle(ctx, d, it)
+	return e.shelveSong(ctx, d, it)
+}
+
+// shelveSong puts a song on the album that it belongs to, or among the singles
+// if it has none. The caller holds the lock.
+func (e *Engine) shelveSong(ctx context.Context, d *store.Drop, it *item) error {
+	it.set = e.spell(ctx, it.set)
+	old, err := e.sameSong(ctx, it)
+	if err != nil {
+		return err
+	}
+	if len(old) > 0 { // the library has it, so this is about the better copy
+		return e.shelveSingle(ctx, d, it)
+	}
+	spot, listing, err := e.home(ctx, it.set, it.file)
+	if err != nil {
+		return err
+	}
+	if listing != nil {
+		return e.shelveListed(ctx, d, it, listing)
+	}
+	if spot == nil {
+		return e.shelveSingle(ctx, d, it)
+	}
+	h := homeAt(spot)
+	plain, err := e.plainAlbum(ctx, &h)
+	if err != nil {
+		return err
+	}
+	if plain {
+		return e.shelveListed(ctx, d, it, &h)
+	}
+	it.release, it.fit = spot.Release, spot.Fit
+	it.evidence = append(slices.Clone(it.evidence), "It belongs to the album “"+spot.Release.Title+"”")
+	return e.onAlbum(ctx, d, []*item{it})
+}
+
+// heardAs makes do with what AcoustID says about a recording.
+func heardAs(h *acoustid.Hit) *musicbrainz.Recording {
+	r := &musicbrainz.Recording{ID: h.ID, Title: h.Title, Length: int(h.Duration * 1000)}
+	for i, a := range h.Artists {
+		c := musicbrainz.Credit{Name: a, Artist: musicbrainz.Artist{Name: a}}
+		if i < len(h.Artists)-1 {
+			c.JoinPhrase = " & "
+		}
+		r.ArtistCredit = append(r.ArtistCredit, c)
+	}
+	return r
+}
+
+// home looks for the album of a song: on MusicBrainz, and then in the other
+// catalog. If MusicBrainz is busy, one answer is enough.
+func (e *Engine) home(ctx context.Context, s *tags.Set, f *music.File) (*match.Spot, *Home, error) {
+	group := ""
+	if f.Tags.Album != tags.Singles {
+		group = f.Tags.Album
+	}
+	mine, err := e.DB.TracksBy(ctx, s.AlbumArtist)
+	if err != nil {
+		return nil, nil, err
+	}
+	m := &match.Matcher{MB: e.MB, Store: e.Store}
+	song := &match.Song{Artist: s.Artist, Title: s.Title, Recording: s.Recording, Album: group, Seconds: f.Duration}
+	spot, err := m.Home(ctx, song, shelves(mine))
+	if spot != nil || e.Store == nil || err != nil && !errors.Is(err, music.ErrUnreachable) {
+		return spot, nil, err
+	}
+	l, other := m.Listed(ctx, song)
+	if l != nil && other == nil {
+		return nil, listedHome(l), nil
+	}
+	return nil, nil, cmp.Or(err, other)
+}
+
+// shelves lists the albums among some songs.
+func shelves(ts []*store.Track) []match.Shelf {
+	var out []match.Shelf
+	for _, t := range ts {
+		if s := (match.Shelf{Group: t.Tags.ReleaseGroup, Release: t.Tags.Release}); t.Album && s.Release != "" && !slices.Contains(out, s) {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// named files a song that MusicBrainz has no recording of, under the names
+// that its tags and its file name agree on.
+func (e *Engine) named(ctx context.Context, d *store.Drop, row *store.File, x *match.Decision) error {
+	n := x.Said
+	set := &tags.Set{Title: library.Text(n.Title), Artist: library.Text(n.Artist), Year: x.File.Tags.Year(), Album: tags.Singles}
+	set.AlbumArtist = library.MainArtist(set.Artist)
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.shelveSong(ctx, d, &item{row: row, file: x.File, set: set, evidence: x.Evidence})
 }
 
 // shelveSingle compares a song with what's there and keeps the best copy.
@@ -80,7 +178,7 @@ func (e *Engine) sameSong(ctx context.Context, it *item) ([]*store.Track, error)
 		return nil, err
 	}
 	for _, t := range byArtist {
-		same := match.SameRecording(it.file, &t.File) && text.SameVersion(it.set.Title, t.Tags.Title, "edit")
+		same := (match.SameRecording(it.file, &t.File) || match.PoorerCopy(it.file, &t.File) && text.Key(it.set.Title) == text.Key(t.Tags.Title)) && text.SameVersion(it.set.Title, t.Tags.Title, "edit")
 		if same && !slices.ContainsFunc(exact, func(x *store.Track) bool { return x.Path == t.Path }) {
 			exact = append(exact, t)
 		}
@@ -143,12 +241,15 @@ func (e *Engine) stray(ctx context.Context, d *store.Drop, row *store.File, x *m
 		}
 		set := &tags.Set{Title: library.Text(guess.Title), Artist: r.Artist, AlbumArtist: r.Artist, Album: "Singles", Year: x.File.Tags.Year()}
 		e.mu.Lock()
-		err := e.shelveSingle(ctx, d, &item{row: row, file: x.File, set: set, evidence: []string{"Your rule: “" + r.Pattern + "” is by " + r.Artist}})
+		err := e.shelveSong(ctx, d, &item{row: row, file: x.File, set: set, evidence: []string{"Your rule: “" + r.Pattern + "” is by " + r.Artist}})
 		e.mu.Unlock()
 		if err != nil {
 			return err
 		}
 		return e.DB.UsedRule(ctx, r.ID)
+	}
+	if x.Kind == match.Named {
+		return e.orAsk(ctx, d, []*item{{row: row, file: x.File}}, e.named(ctx, d, row, x))
 	}
 	return e.ask(ctx, d, &question{Why: x.Why, Book: hint, Title: nameOf(x.File), Hits: x.Hits, Candidates: summaries(x.Candidates, x.Group), Suggestion: guess}, []*store.File{row}, []*music.File{x.File})
 }

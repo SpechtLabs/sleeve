@@ -54,6 +54,7 @@ type Engine struct {
 	MB       *musicbrainz.Client
 	AcoustID *acoustid.Client
 	Covers   *cover.Client
+	Store    match.Catalog // a second opinion, or nil
 	Genres   *listenbrainz.Client
 	Sounds   *acousticbrainz.Client
 	Log      *slog.Logger
@@ -63,8 +64,10 @@ type Engine struct {
 	beforeMove func(n int)
 	wake       chan struct{}
 	paused     map[int64]pause // by drop; only the queue uses it
+	jobs       jobs
 	lookup     atomic.Pointer[Lookup]
-	nextShare  time.Time // only the queue uses it
+	searched   atomic.Pointer[Lookup] // for the albums of singles
+	nextShare  time.Time              // only the queue uses it
 	cfg        Config
 	mu         sync.Mutex // guards the library
 }
@@ -78,7 +81,7 @@ const (
 
 // New prepares the folders and proves that renames between them work.
 func New(cfg Config, db *store.Store, mb *musicbrainz.Client, ac *acoustid.Client, covers *cover.Client, log *slog.Logger) (*Engine, error) {
-	e := &Engine{DB: db, MB: mb, AcoustID: ac, Covers: covers, Log: log, Events: NewHub(), wake: make(chan struct{}, 1), cfg: cfg, paused: map[int64]pause{}}
+	e := &Engine{DB: db, MB: mb, AcoustID: ac, Covers: covers, Log: log, Events: NewHub(), wake: make(chan struct{}, 1), jobs: jobs{wake: make(chan struct{}, 1)}, cfg: cfg, paused: map[int64]pause{}}
 	for _, d := range []string{cfg.Library, e.incoming(), e.work(), e.attic(), e.WatchedDir()} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			return nil, fmt.Errorf("create folder: %w", err)
@@ -318,7 +321,7 @@ func (e *Engine) process(ctx context.Context, d *store.Drop) error {
 	if rows, files, err = e.labeledBooks(ctx, d, rows, files); err != nil {
 		return err
 	}
-	m := &match.Matcher{MB: e.MB, Name: d.Name, Asked: e.AcoustID.Asks()}
+	m := &match.Matcher{MB: e.MB, Store: e.Store, Name: d.Name, Asked: e.AcoustID.Asks()}
 	if m.Hits, err = e.listen(ctx, d, files); err != nil {
 		return err
 	}

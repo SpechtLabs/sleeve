@@ -142,6 +142,12 @@ export function LiveProvider({ children }: { children: ReactNode }) {
           setEditing(event.done < event.total ? { done: event.done, total: event.total } : undefined);
           return;
         }
+        if (event.kind === "job") {
+          setEditing(undefined);
+          clearTimeout(pending);
+          pending = setTimeout(reload, 120);
+          return;
+        }
         // New details stand beside the songs of the library.
         const kind = event.kind === "details" ? "library" : event.kind;
         setRev((now) => ({ ...now, [kind]: (now[kind] ?? 0) + 1 }));

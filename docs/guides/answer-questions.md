@@ -25,7 +25,7 @@ Do you have the CD? Its barcode and track list settle it. If the right edition i
 
 ## Who made this recording?
 
-A single song without a certain match. sleeve fills in what the tags and the file name suggest. If AcoustID knows something similar, the page lists it under **What the fingerprint is closest to**, and you can pick it instead of typing.
+A single song without a certain match. That's mostly covers, mixes and songs without an artist, because sleeve files the rest by itself. sleeve fills in what the tags and the file name suggest. If AcoustID knows something similar, the page lists it under **What the fingerprint is closest to**, and you can pick it instead of typing.
 
 ## Is this an audiobook?
 

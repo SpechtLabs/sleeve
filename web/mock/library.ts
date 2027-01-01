@@ -1,7 +1,7 @@
 // An invented library that can be changed, so that the Library page can be tried
 // without a sleeve behind it. Names are made the way internal/library makes them,
 // near enough.
-import type { Details, Effect, Linked, Retag, Song, SongTags } from "../src/lib/types.ts";
+import type { Details, Effect, Home, Linked, Retag, Song, SongTags } from "../src/lib/types.ts";
 
 type Row = [artist: string, album: string, year: number, genre: string, codec: string, cover: boolean, songs: string[]];
 
@@ -161,6 +161,38 @@ export function writeDetails(songs: Song[], paths: string[]): { songs: Song[]; e
   return { songs: next, effect: { songs: count, folders: [], paths: [], notes: [] } };
 }
 
+const albumsOf: Record<string, Home> = {
+  "Ember Days": { artist: "", album: "Paper Lighthouse", year: "2014", disc: 1, track: 4 },
+};
+
+/** The album of a single, for some of them. */
+function homeFor(tags: SongTags): Home | undefined {
+  const home = tags.album === "Singles" ? albumsOf[tags.title] : undefined;
+  return home && { ...home, artist: tags.albumartist };
+}
+
+/** Moves singles to the albums that were found. */
+export function moveHome(songs: Song[], paths: string[]): { songs: Song[]; effect: Effect } {
+  const chosen = new Set(paths);
+  const moves: [string, string][] = [];
+  const next = songs.map((song) => {
+    const { home } = song;
+    if (!home || !chosen.has(song.path)) return song;
+    const tags = {
+      ...song.tags,
+      albumartist: home.artist,
+      album: home.album,
+      year: home.year,
+      disc: home.disc,
+      track: home.track,
+    };
+    const path = pathOf(tags, song.codec === "flac" ? ".flac" : ".mp3");
+    moves.push([song.path, path]);
+    return { ...song, tags, path, dir: folder(tags), home: undefined };
+  });
+  return { songs: next, effect: { songs: moves.length, folders: [], paths: moves, notes: [] } };
+}
+
 /** Makes a library of a few dozen songs, or of thousands with a copy count. */
 export function makeLibrary(copies = 1): Song[] {
   const songs: Song[] = [];
@@ -173,6 +205,7 @@ export function makeLibrary(copies = 1): Song[] {
       dir: folder(tags),
       tags,
       found: foundFor(tags, n),
+      home: homeFor(tags),
       codec,
       cover,
       duration,

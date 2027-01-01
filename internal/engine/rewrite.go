@@ -412,6 +412,7 @@ func (e *Engine) newCovers(c *store.Change, ts []*store.Track, img []byte) ([]*r
 // Song is a song of the library as the page shows it.
 type Song struct {
 	Found *Details `json:"found,omitempty"` // what the file lacks and sleeve knows
+	Home  *Home    `json:"home,omitempty"`  // the album of a single
 	Cover *bool    `json:"cover,omitempty"` // missing if sleeve hasn't looked yet
 	*store.Track
 }
@@ -430,10 +431,14 @@ func (e *Engine) Songs(ctx context.Context) ([]Song, error) {
 	if err != nil {
 		return nil, err
 	}
+	homes, err := e.homes(ctx, all)
+	if err != nil {
+		return nil, err
+	}
 	covers := map[string]bool{} // by folder
 	out := make([]Song, 0, len(all))
 	for _, t := range all {
-		s := Song{Track: t, Found: found[t.Path]}
+		s := Song{Track: t, Found: found[t.Path], Home: homes[t.Path]}
 		if !t.Tags.Single() {
 			c, ok := covers[t.Dir]
 			if !ok {

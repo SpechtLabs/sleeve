@@ -72,6 +72,15 @@ func fakeMusicBrainz(t *testing.T) string {
 				found = nil
 			}
 			out = map[string]any{"releases": found, "release-count": len(found)}
+		case r.URL.Path == "/recording": // a search by name
+			found := []musicbrainz.Recording{}
+			for _, x := range a.Media[0].Tracks {
+				if rec := x.Recording; asksFor(r.URL.Query().Get("query"), rec.Title) {
+					rec.Releases = []musicbrainz.Release{a}
+					found = append(found, rec)
+				}
+			}
+			out = map[string]any{"recordings": found}
 		case strings.HasPrefix(r.URL.Path, "/recording/"):
 			for i := range a.Media[0].Tracks {
 				if rec := a.Media[0].Tracks[i].Recording; strings.HasSuffix(r.URL.Path, rec.ID) {
@@ -88,6 +97,12 @@ func fakeMusicBrainz(t *testing.T) string {
 	}))
 	t.Cleanup(srv.Close)
 	return srv.URL + "/"
+}
+
+// asksFor plays a search that forgives a typo if it's told to.
+func asksFor(query, title string) bool {
+	words := strings.ReplaceAll(strings.ReplaceAll(query, "~1", ""), " AND ", " ")
+	return strings.Contains(words, title) && (strings.Contains(query, "Marrow") || strings.Contains(query, "Marow~1"))
 }
 
 type bench struct {

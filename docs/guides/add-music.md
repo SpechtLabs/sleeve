@@ -32,13 +32,21 @@ Drop the FLAC, WavPack, APE or WAV together with its `.cue` file. sleeve cuts it
 
 ## A single song
 
-Drop it. If you own the album and exactly this song is missing, it goes there. Otherwise it's filed under `Artist/Singles/`.
+Drop it. sleeve looks up which album the song comes from and files it there, even if it's the only song of that album you have. The artist's own studio album wins over an EP, a soundtrack and a best-of. If you own an edition of the album already, the song joins that one.
+
+A song that never was on an album is filed under `Artist/Singles/`. That's also where songs go that only appear on samplers of other artists.
+
+Names don't have to be tidy. sleeve reads `Lanterns - Odile Marow (Official Video).mp3` in both directions, forgives a typo, and files the song without asking if the artist, the title and the length fit a song it finds. MusicBrainz is overloaded at times; [a second catalogue](../reference/settings.md#itunes) helps with that.
+
+## Singles you already have
+
+Once it has nothing else to do, sleeve goes through the singles in your library and looks for their albums. The Library page then offers to move them. Nothing moves until you say so, playlists and ratings stay with the songs, and [undo](undo.md) takes it back. More than 25 singles move in the background, so you can close the page.
 
 ## The audio of a video
 
 Drop the video. sleeve takes the audio track as it is, without converting it, and puts the video into the attic.
 
-A cover from YouTube rarely has a match on MusicBrainz, so expect a question. In the file name of a cover, the performer is the artist: `Harbour Static - Lanterns (Wren Okafor vocal cover)` becomes *Lanterns* by Wren Okafor. If you collect covers by the same person, [make a rule](rules.md).
+A video often has an intro, so sleeve accepts a length that's up to 45 seconds off when everything else fits. A cover from YouTube rarely has a match on MusicBrainz, so expect a question. In the file name of a cover, the performer is the artist: `Harbour Static - Lanterns (Wren Okafor vocal cover)` becomes *Lanterns* by Wren Okafor. If you collect covers by the same person, [make a rule](rules.md).
 
 ## A pile of recovered files
 

@@ -87,6 +87,12 @@ func newLogin(c *config, sessions login.Sessions, log *slog.Logger) (*login.Logi
 	return l, nil
 }
 
+func giveSongIDs(ctx context.Context, e *engine.Engine, log *slog.Logger) {
+	if _, err := e.GiveIDs(ctx); err != nil && ctx.Err() == nil {
+		log.WarnContext(ctx, "can't give the songs an ID, so none was changed; the next start tries again", slog.Any("error", err))
+	}
+}
+
 func serve(cmd *cobra.Command, s *settings, version string) error {
 	log := slog.New(slog.NewTextHandler(cmd.ErrOrStderr(), nil))
 	ctx, cancel := context.WithCancel(cmd.Context())
@@ -117,7 +123,7 @@ func serve(cmd *cobra.Command, s *settings, version string) error {
 	}
 	page := &server.Waiting{}
 	srv := &http.Server{Addr: listen, Handler: page, ReadHeaderTimeout: goodbye, BaseContext: nil}
-	failed := make(chan error, 7)
+	failed := make(chan error, 9)
 	go func() { failed <- srv.ListenAndServe() }()
 	go func() {
 		if err := e.FirstScan(ctx, page.Progress); err != nil {
@@ -133,14 +139,11 @@ func serve(cmd *cobra.Command, s *settings, version string) error {
 		}
 		go func() { failed <- e.Run(ctx) }()
 		if giveIDs {
-			go func() {
-				if _, err := e.GiveIDs(ctx); err != nil && ctx.Err() == nil {
-					log.WarnContext(ctx, "can't give the songs an ID, so none was changed; the next start tries again", slog.Any("error", err))
-				}
-			}()
+			go giveSongIDs(ctx, e, log)
 		}
-		go func() { failed <- e.Watch(ctx) }()
-		go func() { failed <- e.WatchCovers(ctx) }()
+		for _, watch := range []func(context.Context) error{e.Watch, e.WatchCovers, e.WatchHomes, e.RunJobs} {
+			go func() { failed <- watch(ctx) }()
+		}
 		go func() {
 			if err := e.WatchDetails(ctx); err != nil {
 				failed <- err

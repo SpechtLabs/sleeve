@@ -31,7 +31,12 @@ export default function config(phase: string): NextConfig {
     // The browser sees one origin, like in production. Point SLEEVE_API at a
     // real sleeve to work against it instead of the mock.
     const api = process.env.SLEEVE_API ?? "http://127.0.0.1:4201";
-    return { ...shared, rewrites: async () => [{ source: "/api/:path*", destination: `${api}/api/:path*` }] };
+    // Compression would hold the events back.
+    return {
+      ...shared,
+      compress: false,
+      rewrites: async () => [{ source: "/api/:path*", destination: `${api}/api/:path*` }],
+    };
   }
   return { ...shared, output: "export", generateBuildId: sourceHash };
 }

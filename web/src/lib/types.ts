@@ -6,7 +6,7 @@ export type FileState = "shelved" | "asked" | "attic" | "known" | "undone" | "ne
 export type StepName = "receive" | "check" | "identify" | "shelve";
 
 export interface LiveEvent {
-  kind: "drop" | "step" | "inbox" | "library" | "gaps" | "edit" | "details";
+  kind: "drop" | "step" | "inbox" | "library" | "gaps" | "edit" | "details" | "job";
   drop?: number;
   state?: string;
   step?: StepName;
@@ -78,12 +78,35 @@ export interface Details {
   moods?: string[];
 }
 
+/** Work on many songs that goes on without the page. */
+export interface Job {
+  kind: "details" | "albums";
+  done: number;
+  total: number;
+  changed: number;
+  failed?: number;
+  problem?: string;
+  waiting?: boolean;
+  stopping?: boolean;
+  finished?: boolean;
+}
+
+/** The album that a single belongs to. */
+export interface Home {
+  artist: string;
+  album: string;
+  year?: string;
+  disc: number;
+  track: number;
+}
+
 /** A song of the library. Its path is its name. */
 export interface Song {
   path: string;
   dir: string;
   tags: SongTags;
   found?: Details;
+  home?: Home;
   codec: string;
   size: number;
   duration: number;
@@ -204,6 +227,9 @@ export interface State {
   books?: boolean;
   /** How far sleeve is with looking up genre, tempo and mood. Missing if it doesn't. */
   lookup?: { done: number; total: number };
+  /** Singles that sleeve has looked for an album for. */
+  searched?: { done: number; total: number };
+  job?: Job;
 }
 
 export interface Suggestion {

@@ -47,6 +47,8 @@ func (e *Engine) place(ctx context.Context, d *store.Drop, rows []*store.File, d
 			albums[r.ID] = append(albums[r.ID], &item{row: row[x.File], file: x.File, release: r, fit: x.Fit, evidence: x.Evidence})
 		case match.Single:
 			singles = append(singles, x)
+		case match.Named:
+			loose = append(loose, x)
 		case match.Tagged:
 			tagged[x.Group] = append(tagged[x.Group], x)
 		case match.Duplicate:
@@ -167,6 +169,11 @@ type pair struct {
 func (e *Engine) album(ctx context.Context, d *store.Drop, items []*item) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	return e.onAlbum(ctx, d, items)
+}
+
+// onAlbum does that while the caller holds the lock.
+func (e *Engine) onAlbum(ctx context.Context, d *store.Drop, items []*item) error {
 	r := items[0].release
 	dir, old, err := e.sameAlbum(ctx, items)
 	if err != nil {

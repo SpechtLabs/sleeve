@@ -37,5 +37,8 @@ acoustid:
 # Looks up genre, tempo and mood.
 details: false
 
+# Asks Apple's catalogue too when MusicBrainz is overloaded. Name your country.
+# itunes: de
+
 # Gives songs a permanent ID, so Navidrome's playlists survive new names.
 song_ids: false

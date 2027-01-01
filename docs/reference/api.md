@@ -10,7 +10,7 @@ Everything is JSON under `/api`, same origin, and no login code in the API itsel
 
 | Request | Meaning |
 |---|---|
-| `GET /api/state` | `{drops: [Drop], last?: Change, version, watched, user?, inbox, songs, atticFiles, atticBytes, gaps, shares, books, lookup?: {done, total}}`; `lookup` counts the songs whose genre, tempo and mood sleeve has looked up, and is missing if it doesn't; `books` says that audiobooks have a folder; `shares` says that matches made by hand go to AcoustID; the newest 60 drops, newest first |
+| `GET /api/state` | `{drops: [Drop], last?: Change, version, watched, user?, inbox, songs, atticFiles, atticBytes, gaps, shares, books, lookup?: {done, total}, searched?: {done, total}, job?: Job}`; `searched` counts the singles sleeve has looked for an album for; `lookup` counts the songs whose genre, tempo and mood sleeve has looked up, and is missing if it doesn't; `books` says that audiobooks have a folder; `shares` says that matches made by hand go to AcoustID; the newest 60 drops, newest first |
 | `GET /api/events` | Server-sent events, each `data: Event`. Read `/state` (and the open page) again after `drop`, `inbox`, `library`, `gaps`, and the library after `details`; `step` carries progress and needs no request |
 | `POST /api/drops` `{name, files: [{path, size}]}` | Announces an upload: `{id, have: [path]}`. Skip the paths in `have`; that's how a broken upload resumes |
 | `PUT /api/drops/{id}/file?path=…` | One file as the raw body. Two or three at a time |
@@ -30,9 +30,12 @@ Everything is JSON under `/api`, same origin, and no login code in the API itsel
 | `POST /api/attic/delete` `{paths}` | `{freed}`. For good; ask first |
 | `GET /api/gaps` | `{ready, unchecked, albums: [{dir, artist, album, release, year, marks: [bool], missing: [title], silent: ["DVD"], hidden}]}`. An album with only `silent` belongs to "Discs sleeve can't fill" |
 | `POST /api/gaps/hide` `{release, hidden}` | |
-| `GET /api/library` | `[Song]`, every song of the library: `{path, dir, tags: {title, artist, albumartist, album, year, genre, bpm, moods: [word], track, disc, …}, found?: {genre?, bpm?, moods?}, cover?, codec, size, duration, rate, bits?, bitrate, damaged?}`. `cover` is missing until sleeve has looked, and `found` is what the file lacks and sleeve knows |
+| `GET /api/library` | `[Song]`, every song of the library: `{path, dir, tags: {title, artist, albumartist, album, year, genre, bpm, moods: [word], track, disc, …}, found?: {genre?, bpm?, moods?}, home?: {artist, album, year?, disc, track}, cover?, codec, size, duration, rate, bits?, bitrate, damaged?}`. `cover` is missing until sleeve has looked, `found` is what the file lacks and sleeve knows, and `home` is the album that a single belongs to |
 | `POST /api/library/edit` `{steps: [{songs: [path], set: Fields}], try}` | Changes tags and answers with an `Effect`. All steps count as one change. With `try` it changes nothing and says what would happen |
-| `POST /api/library/details` `{songs}` | Writes what `found` says into these songs. Send a hundred at a time, each request is one change. An `Effect` |
+| `POST /api/library/details` `{songs}` | Writes what `found` says into these songs while you wait, as one change. An `Effect`. For more than a few songs, start a job |
+| `POST /api/library/albums` `{songs, try?}` | Moves these singles to their `home` while you wait, as one change. An `Effect`. For more than a few songs, start a job |
+| `POST /api/library/job` `{kind: "details" \| "albums", songs}` | Does the same in the background, 50 songs per change, and answers at once with 204. It goes on after a restart. There's one job at a time, a second one gets a 409 |
+| `DELETE /api/library/job` | Ends the job after the songs it's writing. A job that has ended disappears from the state |
 | `POST /api/library/cover` `{songs, picture?}` | Another cover for the albums and singles of these songs. `picture` is a JPEG or PNG in base64; without it, sleeve asks the Cover Art Archive. An `Effect` |
 | `POST /api/library/compare` `{songs, link}` | `{id, kind: "release" \| "recording", title, artist, year, songs: [{path, tags?, off, fits}], missing: [title]}`, changes nothing |
 | `POST /api/library/link` `{songs, link, only}` | Writes what the comparison said to the songs in `only`. An `Effect` |
@@ -49,9 +52,13 @@ Everything is JSON under `/api`, same origin, and no login code in the API itsel
   - With one file it's the song: `title` is the song's, `path` and `file` describe the copy in the library, and `album` is there if it lives in an album folder. With several files it's the album.
   - `state` is `shelved`, `known`, `attic` (the library has it in the same or better quality; `path` is that copy) or `asked` (`question` is the case in the inbox, and `title` its name).
 
+## Job
+
+`{kind: "details" | "albums", done, total, changed, failed?, problem?, waiting?, stopping?, finished?}`. `done` includes songs that failed or had nothing to change. `problem` is why the first song failed. `waiting` means that MusicBrainz doesn't answer and sleeve tries again in five minutes. After ten failures in a row the job ends by itself, because then it isn't about the songs.
+
 ## Event
 
-`{kind: "drop" | "step" | "inbox" | "library" | "gaps" | "edit" | "details", drop?, state?, step?, message?, done, total}`. `step` is one of `receive`, `check`, `identify`, `shelve`. Tagging and verifying happen inside `shelve`, album by album, so there are four steps and not six. `edit` counts the songs of a running change on the Library page.
+`{kind: "drop" | "step" | "inbox" | "library" | "gaps" | "edit" | "details" | "job", drop?, state?, step?, message?, done, total}`. `step` is one of `receive`, `check`, `identify`, `shelve`. Tagging and verifying happen inside `shelve`, album by album, so there are four steps and not six. `edit` counts the songs of a running change on the Library page. `job` says that the job in the state has changed.
 
 ## Fields and Effect
 

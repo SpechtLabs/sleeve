@@ -84,6 +84,10 @@ Address of AudioMuse-AI, such as `http://audiomuse:8000`. sleeve asks it to list
 
 `true` looks up genre, tempo and mood on ListenBrainz and AcousticBrainz. It's off by default, because it asks two more services. The Library page offers what it found, and new songs get a missing genre right away. See [Add genre, tempo and mood](../guides/details.md).
 
+### `itunes`
+
+The country of an iTunes store, such as `de` or `us`. sleeve then asks Apple's catalogue too when MusicBrainz is overloaded or doesn't know a song, and one of the two is enough. It's off by default, because it asks one more service. Apple gets the artist and the title, and nothing that says who's asking. sleeve takes names, numbers and lengths from there but no pictures, because Apple only allows those next to a link to its store.
+
 ### `user_agent`
 
 How sleeve introduces itself to MusicBrainz, the Cover Art Archive, ListenBrainz and AcousticBrainz. MusicBrainz asks for a way to reach whoever is responsible, so the default names sleeve, its version and its page on GitHub. It says nothing about you.

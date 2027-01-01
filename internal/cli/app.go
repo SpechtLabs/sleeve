@@ -14,6 +14,7 @@ import (
 	"github.com/spechtlabs/sleeve/internal/acoustid"
 	"github.com/spechtlabs/sleeve/internal/cover"
 	"github.com/spechtlabs/sleeve/internal/engine"
+	"github.com/spechtlabs/sleeve/internal/itunes"
 	"github.com/spechtlabs/sleeve/internal/listenbrainz"
 	"github.com/spechtlabs/sleeve/internal/musicbrainz"
 	"github.com/spechtlabs/sleeve/internal/store"
@@ -71,6 +72,10 @@ func (s *settings) open(cmd *cobra.Command, log *slog.Logger) (*engine.Engine, f
 	if err != nil {
 		return nil, nil, err
 	}
+	shop, err := c.shop()
+	if err != nil {
+		return nil, nil, err
+	}
 	key, user := c.text(keyAcoustID), c.text(keyAcoustIDUser)
 	if share = share && !s.offline; share && (key == "" || user == "") {
 		return nil, nil, humane.New("sharing matches needs both AcoustID keys", "Set $SLEEVE_ACOUSTID_KEY and $SLEEVE_ACOUSTID_USER_KEY, or switch off "+keyShare+" in "+c.origin(keyShare)+".")
@@ -100,5 +105,8 @@ func (s *settings) open(cmd *cobra.Command, log *slog.Logger) (*engine.Engine, f
 		return nil, nil, humane.Wrap(err, "can't use the folders", "The library, the work folder and the folder for audiobooks have to be writable and on the same mount. None may be inside another.")
 	}
 	e.Genres, e.Sounds = listenbrainz.New(agent), acousticbrainz.New(agent)
+	if shop != "" && !s.offline {
+		e.Store = itunes.New(db, shop)
+	}
 	return e, func() { _ = db.Close() }, nil
 }
