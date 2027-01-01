@@ -25,7 +25,8 @@ const (
 	interval    = 1100 * time.Millisecond
 	attempts    = 6 // half a minute, then the drop pauses and says so
 	timeout     = 30 * time.Second
-	pageSize    = 100
+	// PageSize is the most that one search returns.
+	PageSize    = 100
 	maxReleases = 300 // of one release group
 	maxAnswer   = 64 << 20
 
@@ -227,7 +228,7 @@ func (c *Client) Pressings(ctx context.Context, group string) ([]Release, error)
 	var all []Release
 	for {
 		var page releaseList
-		err := c.get(ctx, "release", params{"release-group": group, "inc": incRelease, "limit": pageSize, "offset": len(all)}, &page)
+		err := c.get(ctx, "release", params{"release-group": group, "inc": incRelease, "limit": PageSize, "offset": len(all)}, &page)
 		if errors.Is(err, ErrNotFound) {
 			return all, nil
 		}
@@ -245,7 +246,7 @@ func (c *Client) Pressings(ctx context.Context, group string) ([]Release, error)
 // their tracks.
 func (c *Client) Albums(ctx context.Context, recording string) ([]Release, error) {
 	var out releaseList
-	err := c.get(ctx, "release", params{"recording": recording, "inc": "release-groups+media+artist-credits", "status": "official", "type": "album|ep", "limit": pageSize}, &out)
+	err := c.get(ctx, "release", params{"recording": recording, "inc": "release-groups+media+artist-credits", "status": "official", "type": "album|ep", "limit": PageSize}, &out)
 	if errors.Is(err, ErrNotFound) {
 		return nil, nil
 	}
@@ -258,7 +259,7 @@ func (c *Client) SearchRecordings(ctx context.Context, query string) ([]Recordin
 	var out struct {
 		Recordings []Recording `json:"recordings"`
 	}
-	err := c.get(ctx, "recording", params{"query": query, "limit": pageSize}, &out)
+	err := c.get(ctx, "recording", params{"query": query, "limit": PageSize}, &out)
 	if errors.Is(err, ErrNotFound) {
 		return nil, nil
 	}

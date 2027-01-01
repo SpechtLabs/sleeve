@@ -77,10 +77,16 @@ func (m *Matcher) Home(ctx context.Context, s *Song, have []Shelf) (*Spot, error
 		if err != nil {
 			return nil, err
 		}
-		for _, wide := range []bool{false, true} {
+		for _, fits := range []func(r *musicbrainz.Recording) bool{
+			func(r *musicbrainz.Recording) bool { return fitsLength(s.Seconds, r.Length, false) },
+			func(r *musicbrainz.Recording) bool {
+				return fitsLength(s.Seconds, r.Length, true) && text.SameVersion(s.Title, r.Title)
+			},
+			func(r *musicbrainz.Recording) bool { return r.Length == 0 && text.SameVersion(s.Title, r.Title) }, // nobody knows
+		} {
 			for i := range found {
 				r := &found[i]
-				if !fitsLength(s.Seconds, r.Length, wide) || wide && !text.SameVersion(s.Title, r.Title) {
+				if !fits(r) {
 					continue
 				}
 				for k := range r.Releases {
@@ -123,6 +129,13 @@ func (m *Matcher) Songs(ctx context.Context, n Names) ([]musicbrainz.Recording, 
 			return nil, err
 		}
 	}
+	if len(rs) == musicbrainz.PageSize && !text.Versions(title)["live"] { // a classic with hundreds of concerts
+		more, err := m.MB.SearchRecordings(ctx, `recording:"`+musicbrainz.Escape(title)+`" AND artist:"`+musicbrainz.Escape(artist)+`" AND video:false AND primarytype:album AND NOT secondarytype:live AND NOT secondarytype:compilation`)
+		if err != nil {
+			return nil, err
+		}
+		rs = append(rs, more...)
+	}
 	return slices.DeleteFunc(rs, func(r musicbrainz.Recording) bool {
 		return !titled(n.Title, r.Title) || !text.SameVersion(n.Title, r.Title+" "+r.Disambiguation, "edit") || !playedBy(credited(r.ArtistCredit), n.Artist) || !withGuests(n, musicbrainz.CreditName(r.ArtistCredit)+" "+r.Title)
 	}), nil
@@ -154,12 +167,11 @@ func credited(ac []musicbrainz.Credit) []string {
 	return out
 }
 
-// fitsLength compares seconds with milliseconds. A recording without a length
-// fits only in the second round.
+// fitsLength compares seconds with milliseconds.
 func fitsLength(seconds float64, ms int, wide bool) bool {
 	off := abs(seconds - float64(ms)/1000)
 	if wide {
-		return ms == 0 || off <= min(wideSecs, max(closeSecs, wideShare*seconds))
+		return ms > 0 && off <= min(wideSecs, max(closeSecs, wideShare*seconds))
 	}
 	return ms > 0 && off <= closeSecs
 }
@@ -284,7 +296,7 @@ func Locate(r *musicbrainz.Release, s *Song) *Fit {
 		for k := range med.Tracks {
 			t := &med.Tracks[k]
 			same := s.Recording != "" && t.Recording.ID == s.Recording
-			if !same && (!titled(s.Title, t.Title) || !text.SameVersion(s.Title, t.Title+" "+t.Recording.Disambiguation, "edit") || !fitsLength(s.Seconds, t.Length, true) || !fitsLength(s.Seconds, t.Length, false) && !text.SameVersion(s.Title, t.Title)) {
+			if !same && (!titled(s.Title, t.Title) || !text.SameVersion(s.Title, t.Title+" "+t.Recording.Disambiguation, "edit") || t.Length > 0 && !fitsLength(s.Seconds, t.Length, true) || !fitsLength(s.Seconds, t.Length, false) && !text.SameVersion(s.Title, t.Title)) {
 				continue
 			}
 			fit := &Fit{Track: t, Medium: med.Position, Titles: text.Similarity(s.Title, t.Title), Seconds: noLength, Acoustic: same, Version: true, OK: true}
