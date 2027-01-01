@@ -122,7 +122,7 @@ linters:
       - linters:
           - golint-sl
         text: "^humaneerror:"
-        path: ^(internal/(acousticbrainz|acoustid|audio|cover|engine|library|listenbrainz|login|match|music|musicbrainz|polite|server|store|tags)|web)/
+        path: ^(internal/(acousticbrainz|acoustid|audio|audiomuse|cover|engine|library|listenbrainz|login|match|music|musicbrainz|polite|server|store|tags)|web)/
 
       # sleeve runs ffmpeg, ffprobe and fpcalc on files of a drop, always as
       # separate arguments and never through a shell. Paths that a browser
@@ -156,12 +156,13 @@ linters:
           - prealloc
         path: (_test|/match|/mp3|/fingerprint)\.go
 
-      # The page is a server that runs until its context ends, and a notice to
-      # Jellyfin ends with its own timeout.
+      # The page is a server that runs until its context ends, so does the wait
+      # for new music to settle, and a notice to Jellyfin
+      # ends with its own timeout.
       - linters:
           - golint-sl
         text: "^(lifecycle|goroutineleak):"
-        path: ^internal/(engine|jellyfin)/
+        path: ^internal/(audiomuse|engine|jellyfin)/
 
       # The logger is handed over once, when the program starts.
       - linters:

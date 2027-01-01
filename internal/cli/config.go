@@ -40,6 +40,8 @@ const (
 	keyJellyfin     = "jellyfin.url"
 	keyJellyfinKey  = "jellyfin.key"
 	keyJellyfinPath = "jellyfin.path"
+	keyAudioMuse    = "audiomuse.url"
+	keyListener     = "audiomuse.token"
 	keyDetails      = "details"
 	keySongIDs      = "song_ids"
 	keyUserAgent    = "user_agent"
@@ -51,12 +53,13 @@ var keys = []string{
 	keyIssuer, keyClientID, keyClientProof, keyGroups,
 	keyAcoustID, keyAcoustIDUser, keyShare,
 	keyJellyfin, keyJellyfinKey, keyJellyfinPath,
+	keyAudioMuse, keyListener,
 	keyDetails, keySongIDs, keyUserAgent,
 }
 
 // secrets only come from the environment, so that the file can go into a
 // repository or a backup without a second thought.
-var secrets = []string{keyClientProof, keyAcoustID, keyAcoustIDUser, keyJellyfinKey}
+var secrets = []string{keyClientProof, keyAcoustID, keyAcoustIDUser, keyJellyfinKey, keyListener}
 
 func variable(key string) string {
 	return "SLEEVE_" + strings.ToUpper(strings.ReplaceAll(key, ".", "_"))
