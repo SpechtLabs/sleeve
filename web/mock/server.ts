@@ -6,7 +6,7 @@
 // mock_copies=30 (thousands of songs in the library),
 // mock_unchecked=3 (albums whose track list couldn't be fetched).
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import type { Answer, Change, Drop, LiveEvent, Question } from "../src/lib/types.ts";
+import type { Answer, Change, Drop, Job, LiveEvent, Question } from "../src/lib/types.ts";
 import * as data from "./data.ts";
 import { compare, edit, makeLibrary, moveHome, writeDetails } from "./library.ts";
 
@@ -27,6 +27,7 @@ export function startMock(port: number): Server {
   let rules = data.rules();
   let library = makeLibrary();
   let copies = 1;
+  let job: Job | undefined;
   /** The library before each edit, by change. */
   const before = new Map<number, typeof library>();
   const received = new Map<string, Set<string>>();
@@ -110,6 +111,7 @@ export function startMock(port: number): Server {
     books: true,
     lookup: { done: 40, total: 61 },
     searched: { done: 5, total: 8 },
+    job,
     atticFiles: attic.length,
     atticBytes: attic.reduce((sum, entry) => sum + entry.size, 0),
     gaps: gaps.filter((gap) => !gap.hidden && (gap.marks ?? []).some((there) => !there)).length,
@@ -295,6 +297,34 @@ export function startMock(port: number): Server {
         await new Promise((resolve) => setTimeout(resolve, 600));
         const found = compare(library, body.songs, body.link);
         return typeof found === "string" ? fail(409, found) : send(200, found);
+      }
+      if (path === "/api/library/job") {
+        if (method === "DELETE") {
+          job = job?.finished ? undefined : job && { ...job, stopping: true };
+          emit({ kind: "job" });
+          return send(204);
+        }
+        const { kind, songs: paths } = body as { kind: Job["kind"]; songs: string[] };
+        job = { kind, done: 0, total: paths.length, changed: 0 };
+        const work = async () => {
+          for (let at = 0; at < paths.length && job && !job.stopping; at += 25) {
+            const part = paths.slice(at, at + 25);
+            for (let n = 1; n <= part.length; n++) {
+              await new Promise((resolve) => setTimeout(resolve, 120));
+              emit({ kind: "edit", done: n, total: part.length });
+            }
+            const did = kind === "albums" ? moveHome(library, part) : writeDetails(library, part);
+            library = did.songs;
+            job = { ...job, done: at + part.length, changed: job.changed + did.effect.songs };
+            emit({ kind: "library" });
+            emit({ kind: "job" });
+          }
+          if (job) job = { ...job, finished: true };
+          emit({ kind: "job" });
+        };
+        work();
+        emit({ kind: "job" });
+        return send(204);
       }
       let steps = body.steps;
       let title = "";

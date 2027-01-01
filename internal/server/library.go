@@ -68,6 +68,31 @@ func (s *Server) writeDetails(w http.ResponseWriter, r *http.Request) {
 	s.effect(w, r, out, err)
 }
 
+// startJob works on many songs while nobody waits.
+func (s *Server) startJob(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Kind  string   `json:"kind"`
+		Songs []string `json:"songs"`
+	}
+	if !read(w, r, &in) {
+		return
+	}
+	if err := s.engine.StartJob(r.Context(), in.Kind, in.Songs); err != nil {
+		s.problem(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// stopJob ends the job, or takes note that somebody has seen its end.
+func (s *Server) stopJob(w http.ResponseWriter, r *http.Request) {
+	if err := s.engine.StopJob(r.Context()); err != nil {
+		s.problem(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 // moveHome moves singles to the albums that the page has shown.
 func (s *Server) moveHome(w http.ResponseWriter, r *http.Request) {
 	var in struct {

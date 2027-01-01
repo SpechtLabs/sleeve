@@ -28,7 +28,7 @@ sleeve now goes through your library, in the background and only once. No file c
 2. Start with an album or two: tick them, and press **Write them into 24 songs**.
 3. If you like it, select nothing and press the button for all the others.
 
-Large libraries are written in portions of 100 songs. Keep the page open while that runs, or press **Stop after these**. Each portion is an entry in the [history](undo.md), and you can undo it there.
+More than 25 songs are written in the background. You can close the page, and a restart of sleeve only interrupts the work: it goes on where it was. The Library page says how far it is and has a **Stop** button. Every 50 songs are an entry in the [history](undo.md), and you can undo them there. A song that can't be written is left as it was, and the page names the first one when everything is done.
 
 Only empty fields are filled. A genre you have stays, even if sleeve would call it something else. As always, sleeve proves that the audio is the same before it replaces a file.
 

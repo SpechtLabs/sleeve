@@ -18,7 +18,7 @@ const (
 
 // Event tells the web page that something changed.
 type Event struct {
-	Kind    string `json:"kind"` // drop, step, inbox, library, details
+	Kind    string `json:"kind"` // drop, step, inbox, library, details, edit, job
 	State   string `json:"state,omitempty"`
 	Step    string `json:"step,omitempty"`
 	Message string `json:"message,omitempty"`

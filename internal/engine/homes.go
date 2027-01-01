@@ -397,7 +397,7 @@ func (e *Engine) MoveHome(ctx context.Context, songs []string, try bool) (*Effec
 		return out, nil
 	}
 	if len(rs) == 0 {
-		return nil, answer("Nothing would change.")
+		return nil, errNothing
 	}
 	c := &store.Change{Kind: KindEdited, Title: titleOf(rs), Dir: path.Dir(rs[0].to), Evidence: append([]string{"Moved from the singles to the albums that they belong to"}, describe(rs)...)}
 	if err := e.albumCovers(ctx, c, covers); err != nil {

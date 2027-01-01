@@ -40,7 +40,7 @@ Names don't have to be tidy. sleeve reads `Lanterns - Odile Marow (Official Vide
 
 ## Singles you already have
 
-Once it has nothing else to do, sleeve goes through the singles in your library and looks for their albums. The Library page then offers to move them. Nothing moves until you say so, playlists and ratings stay with the songs, and [undo](undo.md) takes it back.
+Once it has nothing else to do, sleeve goes through the singles in your library and looks for their albums. The Library page then offers to move them. Nothing moves until you say so, playlists and ratings stay with the songs, and [undo](undo.md) takes it back. More than 25 singles move in the background, so you can close the page.
 
 ## The audio of a video
 

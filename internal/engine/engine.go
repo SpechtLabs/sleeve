@@ -64,6 +64,7 @@ type Engine struct {
 	beforeMove func(n int)
 	wake       chan struct{}
 	paused     map[int64]pause // by drop; only the queue uses it
+	jobs       jobs
 	lookup     atomic.Pointer[Lookup]
 	searched   atomic.Pointer[Lookup] // for the albums of singles
 	nextShare  time.Time              // only the queue uses it
@@ -80,7 +81,7 @@ const (
 
 // New prepares the folders and proves that renames between them work.
 func New(cfg Config, db *store.Store, mb *musicbrainz.Client, ac *acoustid.Client, covers *cover.Client, log *slog.Logger) (*Engine, error) {
-	e := &Engine{DB: db, MB: mb, AcoustID: ac, Covers: covers, Log: log, Events: NewHub(), wake: make(chan struct{}, 1), cfg: cfg, paused: map[int64]pause{}}
+	e := &Engine{DB: db, MB: mb, AcoustID: ac, Covers: covers, Log: log, Events: NewHub(), wake: make(chan struct{}, 1), jobs: jobs{wake: make(chan struct{}, 1)}, cfg: cfg, paused: map[int64]pause{}}
 	for _, d := range []string{cfg.Library, e.incoming(), e.work(), e.attic(), e.WatchedDir()} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			return nil, fmt.Errorf("create folder: %w", err)

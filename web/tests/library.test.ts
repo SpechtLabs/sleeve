@@ -10,9 +10,9 @@ import {
   finds,
   follow,
   homes,
+  jobEnd,
   move,
   plainName,
-  portions,
   problemOf,
   renumber,
   respell,
@@ -75,11 +75,6 @@ describe("new details", () => {
     ]);
     expect(finds([a, song({ title: "d" }, { found: { bpm: 140 } })])[1].values).toEqual(["96 to 140 BPM"]);
     expect(finds([c])).toEqual([]);
-  });
-
-  it("are written in portions", () => {
-    expect(portions([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]]);
-    expect(portions([], 2)).toEqual([]);
   });
 });
 
@@ -328,5 +323,18 @@ describe("albums for singles", () => {
     expect(effect.songs).toBe(1);
     expect(after.filter((each) => each.home)).toHaveLength(songs.filter((each) => each.home).length - 1);
     expect(after.find((each) => each.path === effect.paths[0][1])?.tags.album).toBe(one.home?.album);
+  });
+});
+
+describe("a job in the background", () => {
+  const job = { kind: "details" as const, done: 300, total: 300, changed: 300, finished: true };
+  it("says what it did", () => {
+    expect(jobEnd(job)).toBe("Wrote the details of 300 songs.");
+    expect(jobEnd({ ...job, kind: "albums", changed: 1 })).toBe("Moved 1 song to its album.");
+  });
+  it("says what it left out", () => {
+    expect(jobEnd({ ...job, done: 120, changed: 118, failed: 2 })).toBe(
+      "Wrote the details of 118 songs. 2 songs didn't work and stayed as before. 180 are left.",
+    );
   });
 });

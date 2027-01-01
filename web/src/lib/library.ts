@@ -1,6 +1,6 @@
 // What the library page knows about songs, without anything it draws.
 import { plural } from "./format";
-import type { Details, Fields, Home, Retag, Song, SongTags } from "./types";
+import type { Details, Fields, Home, Job, Retag, Song, SongTags } from "./types";
 
 export const singles = "Singles";
 
@@ -287,6 +287,19 @@ export function finds(songs: Song[]): { name: string; songs: number; values: str
   ].filter(({ songs: some }) => some > 0);
 }
 
+/** What the job in the background has done, or why it stopped. */
+export function jobEnd(job: Job): string {
+  const songs = plural(job.changed, "song");
+  const did =
+    job.kind === "details"
+      ? `Wrote the details of ${songs}.`
+      : `Moved ${songs} to ${job.changed === 1 ? "its album" : "their albums"}.`;
+  const left = job.total - job.done;
+  const rest = left > 0 ? ` ${left === 1 ? "1 is" : `${left.toLocaleString("en")} are`} left.` : "";
+  const failed = job.failed ? ` ${plural(job.failed, "song")} didn't work and stayed as before.` : "";
+  return did + failed + rest;
+}
+
 /** "Low Sun Motel (2006)": where a single belongs. */
 export const homeOf = ({ album, year }: Home): string => (year ? `${album} (${year})` : album);
 
@@ -302,10 +315,6 @@ export function homes(songs: Song[]): { name: string; songs: number }[] {
     .map(([name, n]) => ({ name, songs: n }))
     .sort((a, b) => b.songs - a.songs || byName(a.name, b.name));
 }
-
-/** Cuts a long list into parts that can be written, seen and undone one by one. */
-export const portions = <T>(list: T[], size: number): T[][] =>
-  Array.from({ length: Math.ceil(list.length / size) }, (_, index) => list.slice(index * size, (index + 1) * size));
 
 // --- moving ------------------------------------------------------------------
 

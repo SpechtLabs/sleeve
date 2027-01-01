@@ -72,6 +72,16 @@ func (m *Matcher) Home(ctx context.Context, s *Song, have []Shelf) (*Spot, error
 		}
 	}
 	live := len(all) > 0 && !slices.ContainsFunc(all, func(a *album) bool { return a.rank != onOther })
+	if live && !text.Versions(s.Title)["live"] {
+		// The sound of a concert and of the record are alike. The length tells.
+		r, err := m.MB.Recording(ctx, s.Recording)
+		if err != nil {
+			return nil, err
+		}
+		if r.Length > 0 && !fitsLength(s.Seconds, r.Length, false) {
+			live, all = false, nil
+		}
+	}
 	if !live && !slices.ContainsFunc(all, func(a *album) bool { return a.rank <= onAlbum }) && s.Artist != "" {
 		found, err := m.Songs(ctx, s.Names)
 		if err != nil {
@@ -214,10 +224,7 @@ func rankOf(r *musicbrainz.Release, s *Song, exact bool) int {
 	switch {
 	case is("Audiobook"), is("Audio drama"), is("Spokenword"), is("Interview"), is("DJ-mix"), is("Demo"):
 		return nowhere
-	case !own:
-		if is("Soundtrack") && exact {
-			return onSoundtrack
-		}
+	case !own: // a sampler, or the music of a series
 		return nowhere
 	case g.PrimaryType != "Album" && g.PrimaryType != "EP":
 		return nowhere

@@ -62,6 +62,8 @@ func answer(format string, args ...any) error {
 	return fmt.Errorf("%w: "+format, append([]any{ErrAnswer}, args...)...)
 }
 
+var errNothing = answer("Nothing would change.")
+
 // rewrite is a song on its way to new tags.
 type rewrite struct {
 	track *store.Track
@@ -105,7 +107,7 @@ func (e *Engine) edit(ctx context.Context, rs []*rewrite, notes, evidence []stri
 		return out, nil
 	}
 	if len(rs) == 0 {
-		return nil, answer("Nothing would change.")
+		return nil, errNothing
 	}
 	c := &store.Change{Kind: KindEdited, Title: titleOf(rs), Dir: path.Dir(rs[0].to), Evidence: append(evidence, describe(rs)...)}
 	if err := e.rewrite(ctx, c, rs); err != nil {
