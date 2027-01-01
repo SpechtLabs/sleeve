@@ -9,6 +9,7 @@
 #   SLEEVE_ACOUSTID_KEY=…       free, from https://acoustid.org/new-application
 #   SLEEVE_ACOUSTID_USER_KEY=…  your own, from https://acoustid.org/api-key
 #   SLEEVE_JELLYFIN_KEY=…       Jellyfin > Dashboard > API keys
+#   SLEEVE_AUDIOMUSE_TOKEN=…    the API token of AudioMuse-AI, if you use it
 #   SLEEVE_OIDC_CLIENT_SECRET=… if sleeve signs people in itself
 services:
   sleeve:

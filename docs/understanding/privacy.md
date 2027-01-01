@@ -15,6 +15,7 @@ Your music never leaves the server. sleeve asks three services what it is, two m
 | [Cover Art Archive](https://coverartarchive.org) | Ids of releases | Covers come from your files |
 | [ListenBrainz](https://listenbrainz.org) and [AcousticBrainz](https://acousticbrainz.org), only if you [switch it on](../guides/details.md) | Ids of recordings | Genres come from your files. Tempo and mood stay empty |
 | Your Jellyfin | The folders that changed | Jellyfin finds the music on its next scan |
+| Your AudioMuse-AI, only if you [connect it](../guides/audiomuse.md) | That there's new music, but not which | You start the analysis yourself |
 
 MusicBrainz, the Cover Art Archive, ListenBrainz and AcousticBrainz also learn that sleeve is asking, and which version. AcoustID gets your personal key, so it can tell your lookups from other people's.
 

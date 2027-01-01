@@ -58,6 +58,7 @@ One container, one mount, no other services. The [compose file](deploy/compose.y
 | Open it to yourself, and nobody else | [Tailscale or another proxy](docs/guides/access.md) |
 | New albums show up without a scan | [Connect Jellyfin](docs/guides/jellyfin.md) |
 | Playlists survive new names | [Connect Navidrome](docs/guides/navidrome.md) |
+| Similar songs for new music too | [Connect AudioMuse-AI](docs/guides/audiomuse.md) |
 | Bring the music you already have | [Start with an existing library](docs/guides/existing-library.md) |
 
 ## Documentation

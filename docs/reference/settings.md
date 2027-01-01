@@ -38,6 +38,10 @@ Your personal AcoustID key. Sign in at [acoustid.org/api-key](https://acoustid.o
 
 An API key of Jellyfin. Without it, sleeve doesn't contact Jellyfin.
 
+### `SLEEVE_AUDIOMUSE_TOKEN`
+
+The API token of AudioMuse-AI. Without it, sleeve doesn't contact AudioMuse.
+
 ### `SLEEVE_OIDC_CLIENT_SECRET`
 
 The secret of sleeve's client at your OpenID Connect provider.
@@ -67,6 +71,10 @@ Groups that may use the page. They have to be in the token as `groups`.
 ### `jellyfin.url`, `jellyfin.path`
 
 Address of Jellyfin, and the library as Jellyfin sees it. The path is the same as `library` if you leave it out.
+
+### `audiomuse.url`
+
+Address of AudioMuse-AI, such as `http://audiomuse:8000`. sleeve asks it to listen to new music. [Connect AudioMuse-AI](../guides/audiomuse.md) says when.
 
 ### `acoustid.share`
 

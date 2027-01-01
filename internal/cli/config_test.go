@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"io"
 	"log/slog"
 	"os"
@@ -192,6 +193,48 @@ func TestJellyfinNeedsAddressAndKey(t *testing.T) {
 				t.Errorf("tells Jellyfin: %v, want %v", e.Notify != nil, c.want)
 			}
 		})
+	}
+}
+
+func TestAudioMuseNeedsAddressAndToken(t *testing.T) {
+	for name, c := range map[string]struct {
+		file, token string
+		want, warns bool
+	}{
+		"nothing":    {},
+		"no address": {token: "geheim"},
+		"no token":   {file: "audiomuse:\n  url: http://audiomuse.example\n", warns: true},
+		"both":       {file: "audiomuse:\n  url: http://audiomuse.example\n", token: "geheim", want: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv("SLEEVE_AUDIOMUSE_TOKEN", c.token)
+			cfg, err := load(t, "--config", write(t, c.file))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var e engine.Engine
+			var out strings.Builder
+			listener := (&settings{config: cfg}).announce(&e, slog.New(slog.NewTextHandler(&out, nil)))
+			if (listener != nil) != c.want || (e.Notify != nil) != c.want {
+				t.Errorf("tells AudioMuse: %v, %v, want %v", listener != nil, e.Notify != nil, c.want)
+			}
+			if strings.Contains(out.String(), "SLEEVE_AUDIOMUSE_TOKEN") != c.warns {
+				t.Errorf("log: %s", out.String())
+			}
+		})
+	}
+}
+
+// heard counts what somebody hears.
+type heard int
+
+func (h *heard) Changed(_ context.Context, dirs []string) { *h += heard(len(dirs)) }
+
+func TestEverybodyHearsAboutNewMusic(t *testing.T) {
+	var a, b heard
+	audience{&a, &b}.Changed(t.Context(), []string{"Band/One", "Band/Two"})
+	if a != 2 || b != 2 {
+		t.Errorf("heard %d and %d folders, want 2 each", a, b)
 	}
 }
 

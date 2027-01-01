@@ -11,6 +11,7 @@ import (
 	humane "github.com/sierrasoftworks/humane-errors-go"
 	"github.com/spf13/cobra"
 
+	"github.com/spechtlabs/sleeve/internal/audiomuse"
 	"github.com/spechtlabs/sleeve/internal/engine"
 	"github.com/spechtlabs/sleeve/internal/jellyfin"
 	"github.com/spechtlabs/sleeve/internal/login"
@@ -35,16 +36,36 @@ const listenDefault = "127.0.0.1:8337" // the image listens to everybody
 
 const goodbye = 10 * time.Second
 
-// announce lets the engine tell Jellyfin what's new, if there is one.
-func (s *settings) announce(e *engine.Engine, log *slog.Logger) {
-	url, key, path := s.text(keyJellyfin), s.text(keyJellyfinKey), s.text(keyJellyfinPath)
-	if url == "" || key == "" {
-		return
+// audience is everybody who hears about new music.
+type audience []engine.Notifier
+
+func (a audience) Changed(ctx context.Context, dirs []string) {
+	for _, n := range a {
+		n.Changed(ctx, dirs)
 	}
-	if path == "" {
-		path = s.text(keyLibrary)
+}
+
+// announce lets the engine tell Jellyfin and AudioMuse what's new, if they're
+// there. It returns the AudioMuse client, which has to run, or nil.
+func (s *settings) announce(e *engine.Engine, log *slog.Logger) *audiomuse.Client {
+	var all audience
+	if url, key, path := s.text(keyJellyfin), s.text(keyJellyfinKey), s.text(keyJellyfinPath); url != "" && key != "" {
+		if path == "" {
+			path = s.text(keyLibrary)
+		}
+		all = append(all, jellyfin.New(url, key, path, log))
 	}
-	e.Notify = jellyfin.New(url, key, path, log)
+	var listener *audiomuse.Client
+	if url, token := s.text(keyAudioMuse), s.text(keyListener); url != "" && token != "" {
+		listener = audiomuse.New(url, token, log)
+		all = append(all, listener)
+	} else if url != "" {
+		log.Warn("AudioMuse has an address but no token, so it won't hear about new music. Set $" + variable(keyListener))
+	}
+	if len(all) > 0 {
+		e.Notify = all
+	}
+	return listener
 }
 
 // newLogin returns nothing if no provider is set. One forgotten setting must not
@@ -76,7 +97,7 @@ func serve(cmd *cobra.Command, s *settings, version string) error {
 	}
 	defer done()
 	listen := s.text(keyListen)
-	s.announce(e, log)
+	listener := s.announce(e, log)
 	giveIDs, err := s.yes(keySongIDs)
 	if err != nil {
 		return err
@@ -107,6 +128,9 @@ func serve(cmd *cobra.Command, s *settings, version string) error {
 			return
 		}
 		page.Ready(h)
+		if listener != nil {
+			go listener.Run(ctx)
+		}
 		go func() { failed <- e.Run(ctx) }()
 		if giveIDs {
 			go func() {
