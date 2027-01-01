@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.14](https://github.com/SpechtLabs/sleeve/compare/v0.1.13...v0.1.14) (2027-01-01)
+
+
+### Features
+
+* let AudioMuse listen to new music ([#58](https://github.com/SpechtLabs/sleeve/issues/58)) ([c185b63](https://github.com/SpechtLabs/sleeve/commit/c185b638e945b804897bc9021121f305a3f29fe0))
+
 ## [0.1.13](https://github.com/SpechtLabs/sleeve/compare/v0.1.12...v0.1.13) (2026-12-31)
 
 
