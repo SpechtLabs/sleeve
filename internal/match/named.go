@@ -13,7 +13,7 @@ import (
 )
 
 // nameless matches what programs write if they don't know a name.
-var nameless = regexp.MustCompile(`(?i)^\W*(unknown|unbekannt|untitled|various|track|titel|titelnummer|audiotrack|spur)\w*(\s+(artist|interpret|album|title))?[\W\d]*$`)
+var nameless = regexp.MustCompile(`(?i)^\W*(unknown|unbekannt|untitled|various|track|titel|titelnummer|audiotrack|spur)\w*(\s+(artists?|interpret(en)?|album|title))?[\W\d]*$`)
 
 // dash separates artist and album in the name of a folder.
 var dash = regexp.MustCompile(`\s*[-–—]\s+|\s+[-–—]\s*|[-–—]`)

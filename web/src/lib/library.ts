@@ -1,6 +1,6 @@
 // What the library page knows about songs, without anything it draws.
 import { plural } from "./format";
-import type { Details, Fields, Retag, Song, SongTags } from "./types";
+import type { Details, Fields, Home, Retag, Song, SongTags } from "./types";
 
 export const singles = "Singles";
 
@@ -86,7 +86,7 @@ export function twins(songs: Song[]): { name: string; songs: number }[][] {
     .sort((a, b) => byName(a[0].name, b[0].name));
 }
 
-export type FaultKey = "cover" | "year" | "spelling" | "number" | "stray" | "genre" | "damaged" | "found";
+export type FaultKey = "cover" | "year" | "spelling" | "number" | "stray" | "genre" | "damaged" | "found" | "home";
 
 export const faultNames: Record<FaultKey, string> = {
   cover: "No cover",
@@ -97,6 +97,7 @@ export const faultNames: Record<FaultKey, string> = {
   genre: "No genre",
   damaged: "Damaged",
   found: "New details",
+  home: "Belongs to an album",
 };
 
 /** The songs with something missing or odd, by what it is. */
@@ -125,6 +126,7 @@ export function faults(songs: Song[]): Map<FaultKey, Set<string>> {
     if (!tags.genre) add("genre", song);
     if (song.damaged) add("damaged", song);
     if (song.found) add("found", song);
+    if (song.home) add("home", song);
     if (isSingle(tags)) {
       if (onAlbums.has(recording(song))) add("stray", song);
     } else if (!tags.track || (places.get(place(song)) ?? 0) > 1) add("number", song);
@@ -283,6 +285,22 @@ export function finds(songs: Song[]): { name: string; songs: number; values: str
     },
     line("Mood", ({ moods }) => moods ?? []),
   ].filter(({ songs: some }) => some > 0);
+}
+
+/** "Low Sun Motel (2006)": where a single belongs. */
+export const homeOf = ({ album, year }: Home): string => (year ? `${album} (${year})` : album);
+
+/** The albums that singles would move to, the ones with the most songs first. */
+export function homes(songs: Song[]): { name: string; songs: number }[] {
+  const count = new Map<string, number>();
+  for (const { home } of songs) {
+    if (!home) continue;
+    const name = `${home.artist}: ${homeOf(home)}`;
+    count.set(name, (count.get(name) ?? 0) + 1);
+  }
+  return [...count]
+    .map(([name, n]) => ({ name, songs: n }))
+    .sort((a, b) => b.songs - a.songs || byName(a.name, b.name));
 }
 
 /** Cuts a long list into parts that can be written, seen and undone one by one. */

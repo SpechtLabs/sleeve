@@ -54,6 +54,7 @@ type Engine struct {
 	MB       *musicbrainz.Client
 	AcoustID *acoustid.Client
 	Covers   *cover.Client
+	Store    match.Catalog // a second opinion, or nil
 	Genres   *listenbrainz.Client
 	Sounds   *acousticbrainz.Client
 	Log      *slog.Logger
@@ -64,7 +65,8 @@ type Engine struct {
 	wake       chan struct{}
 	paused     map[int64]pause // by drop; only the queue uses it
 	lookup     atomic.Pointer[Lookup]
-	nextShare  time.Time // only the queue uses it
+	searched   atomic.Pointer[Lookup] // for the albums of singles
+	nextShare  time.Time              // only the queue uses it
 	cfg        Config
 	mu         sync.Mutex // guards the library
 }
@@ -318,7 +320,7 @@ func (e *Engine) process(ctx context.Context, d *store.Drop) error {
 	if rows, files, err = e.labeledBooks(ctx, d, rows, files); err != nil {
 		return err
 	}
-	m := &match.Matcher{MB: e.MB, Name: d.Name, Asked: e.AcoustID.Asks()}
+	m := &match.Matcher{MB: e.MB, Store: e.Store, Name: d.Name, Asked: e.AcoustID.Asks()}
 	if m.Hits, err = e.listen(ctx, d, files); err != nil {
 		return err
 	}

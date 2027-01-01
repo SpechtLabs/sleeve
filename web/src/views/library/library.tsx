@@ -28,6 +28,7 @@ import { cn } from "@/lib/utils";
 import { Compare } from "./compare";
 import { FoundCard } from "./details";
 import { Editor, Suggestions } from "./editor";
+import { HomesCard } from "./homes";
 import { MoveDialog } from "./move";
 import { AlbumRow } from "./shelf";
 
@@ -289,35 +290,50 @@ export function LibraryView() {
       };
     });
 
-  const onDetails = (list: Song[]) =>
+  /** Sends songs in portions. Each one is an entry in the history. */
+  const inPortions = (address: string, chosen: Song[], did: (songs: string) => string) =>
     run(async () => {
-      const paths = list.filter((song) => song.found).map((song) => song.path);
-      const parts = portions(paths, portion);
+      const parts = portions(
+        chosen.map((song) => song.path),
+        portion,
+      );
       stop.current = false;
       let songs = 0;
       let change: number | undefined;
+      let paths: [string, string][] = [];
       try {
         for (const part of parts) {
           if (stop.current) break;
-          setWriting({ done: songs, total: paths.length });
-          const effect = await send<Effect>("POST", "/api/library/details", { songs: part });
+          setWriting({ done: songs, total: chosen.length });
+          const effect = await send<Effect>("POST", address, { songs: part });
           songs += effect.songs;
           change = effect.change;
+          paths = [...paths, ...effect.paths];
         }
       } catch (cause) {
         if (!songs) throw cause; // or else it says that nothing was changed
         const why = cause instanceof Error ? cause.message : String(cause);
-        return { said: `Wrote the details of ${plural(songs, "song")}, then it stopped: ${why}`, paths: [] };
+        return { said: `${did(plural(songs, "song"))}, then it stopped: ${why}`, paths };
       } finally {
         setWriting(undefined);
       }
       // Undo takes back one entry, so it's only offered where that is everything.
-      return {
-        said: `Wrote the details of ${plural(songs, "song")}`,
-        change: parts.length === 1 ? change : undefined,
-        paths: [],
-      };
+      return { said: did(plural(songs, "song")), change: parts.length === 1 ? change : undefined, paths };
     });
+
+  const onDetails = (list: Song[]) =>
+    inPortions(
+      "/api/library/details",
+      list.filter((song) => song.found),
+      (songs) => `Wrote the details of ${songs}`,
+    );
+
+  const onHomes = (list: Song[]) =>
+    inPortions(
+      "/api/library/albums",
+      list.filter((song) => song.home),
+      (songs) => `Moved ${songs} to ${songs === "1 song" ? "its album" : "their albums"}`,
+    );
 
   const onUse = (link: string, only: string[], answer: Linked) =>
     run(async () => {
@@ -810,11 +826,23 @@ export function LibraryView() {
                   }}
                   onLink={() => setLinking(true)}
                   onNothing={() => select(noSongs)}
-                  found={<FoundCard songs={picked} busy={busy} onWrite={onDetails} />}
+                  found={
+                    <>
+                      <HomesCard songs={picked} busy={busy} onMove={onHomes} />
+                      <FoundCard songs={picked} busy={busy} onWrite={onDetails} />
+                    </>
+                  }
                 />
               ) : (
                 <>
                   <Suggestions groups={spellings} songs={all.length} busy={busy} onMerge={onMerge} />
+                  <HomesCard
+                    songs={shown}
+                    busy={busy}
+                    searched={state?.searched}
+                    onMove={onHomes}
+                    onShow={fault === "home" ? undefined : () => setFault("home")}
+                  />
                   <FoundCard
                     songs={shown}
                     busy={busy}

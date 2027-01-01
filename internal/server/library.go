@@ -13,6 +13,7 @@ type song struct {
 	Cover    *bool           `json:"cover,omitempty"` // missing if sleeve hasn't looked yet
 	Tags     *tags.Set       `json:"tags"`
 	Found    *engine.Details `json:"found,omitempty"`
+	Home     *engine.Home    `json:"home,omitempty"`
 	Path     string          `json:"path"`
 	Dir      string          `json:"dir"`
 	Codec    string          `json:"codec"`
@@ -34,7 +35,7 @@ func (s *Server) library(w http.ResponseWriter, r *http.Request) {
 	for _, x := range all {
 		f := &x.File
 		out = append(out, song{
-			Path: x.Path, Dir: x.Dir, Tags: &x.Tags, Found: x.Found, Cover: x.Cover, Codec: f.Codec, Size: f.Size, Duration: f.Duration,
+			Path: x.Path, Dir: x.Dir, Tags: &x.Tags, Found: x.Found, Home: x.Home, Cover: x.Cover, Codec: f.Codec, Size: f.Size, Duration: f.Duration,
 			Rate: f.Rate, Bits: f.Bits, Bitrate: f.Bitrate, Damaged: f.Damaged(),
 		})
 	}
@@ -64,6 +65,20 @@ func (s *Server) writeDetails(w http.ResponseWriter, r *http.Request) {
 	}
 	noDeadline(w)
 	out, err := s.engine.WriteDetails(r.Context(), in.Songs)
+	s.effect(w, r, out, err)
+}
+
+// moveHome moves singles to the albums that the page has shown.
+func (s *Server) moveHome(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Songs []string `json:"songs"`
+		Try   bool     `json:"try"`
+	}
+	if !read(w, r, &in) {
+		return
+	}
+	noDeadline(w)
+	out, err := s.engine.MoveHome(r.Context(), in.Songs, in.Try)
 	s.effect(w, r, out, err)
 }
 

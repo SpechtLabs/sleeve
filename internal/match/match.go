@@ -73,6 +73,9 @@ func (c *Candidate) Fit(g *Group, f *music.File) *Fit {
 // Matcher finds candidates.
 type Matcher struct {
 	MB *musicbrainz.Client
+	// Store is asked when MusicBrainz is down or doesn't know a song. It may
+	// be nil.
+	Store Catalog
 	// Hits holds what AcoustID said, by SHA-256.
 	Hits map[string][]acoustid.Hit
 	// Asked says that AcoustID was asked about every file. Only then does no

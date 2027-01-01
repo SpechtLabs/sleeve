@@ -165,6 +165,17 @@ func SameRecording(a, b *music.File) bool {
 	return a.SampleMD5 != "" && a.SampleMD5 == b.SampleMD5 || abs(a.Duration-b.Duration) <= sameLengthSecs && audio.SameAudio(a.Raw, b.Raw) >= sameSongSound
 }
 
+// PoorerCopy says whether a may be the sound of a video of b: a little longer
+// or shorter, and surely not better. The caller compares the names.
+func PoorerCopy(a, b *music.File) bool {
+	off := abs(a.Duration - b.Duration)
+	if off > videoSecs || off > videoShare*b.Duration {
+		return false
+	}
+	v, sure := Compare(a, b)
+	return sure && v <= 0
+}
+
 // Compare says which copy is better: above zero for a, below zero for b. The
 // second value is false if a person should decide: for a lossless file that
 // may come from an MP3, and for two lossy files with different codecs.

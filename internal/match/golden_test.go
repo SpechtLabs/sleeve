@@ -27,6 +27,7 @@ import (
 	"github.com/spechtlabs/sleeve/internal/musicbrainz"
 	"github.com/spechtlabs/sleeve/internal/store"
 	"github.com/spechtlabs/sleeve/internal/tags"
+	"github.com/spechtlabs/sleeve/internal/text"
 )
 
 type expected struct {
@@ -253,6 +254,14 @@ func compare(ctx context.Context, t *testing.T, m *match.Matcher, ds []*match.De
 			}
 		case match.Tagged:
 			verdict, note = "filed by its tags", d.File.Tags.Album
+		case match.Named:
+			n := d.Said.Names
+			switch verdict, note = "named alike", n.Artist+" - "+n.Title+" | want "+wantPath; {
+			case len(e.Out) != 1:
+				verdict = "named, and the answer key has nothing"
+			case text.Similarity(n.Title, match.Clean(e.titleOr(""))) < 0.8:
+				verdict = "named OTHERWISE"
+			}
 		case match.Album, match.Single:
 			var set *tags.Set
 			if d.Kind == match.Album {
@@ -260,7 +269,7 @@ func compare(ctx context.Context, t *testing.T, m *match.Matcher, ds []*match.De
 			} else {
 				r, err := m.MB.Recording(ctx, d.Recording.ID)
 				if err != nil {
-					verdict, note = "no data", err.Error()
+					verdict, note = "no data", d.Recording.Title+" | want "+wantPath
 					break
 				}
 				set = library.SingleTags(r, d.File.Tags.Year())

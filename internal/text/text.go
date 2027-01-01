@@ -24,7 +24,7 @@ var (
 		"live":         regexp.MustCompile(`\blive\b|unplugged|sessions?\b`),
 		"remix":        regexp.MustCompile(`remix|\brmx\b|\bmix\b|mashup|\bdub\b|bootleg|\bvip\b`),
 		"demo":         regexp.MustCompile(`\bdemo`),
-		"acoustic":     regexp.MustCompile(`acoustic`),
+		"acoustic":     regexp.MustCompile(`acoustic|akustik`),
 		"instrumental": regexp.MustCompile(`instrumental`),
 		"edit":         regexp.MustCompile(`\bedit\b`),
 		"cover":        regexp.MustCompile(`\bcover\b`),

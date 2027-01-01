@@ -43,6 +43,7 @@ const (
 	keyAudioMuse    = "audiomuse.url"
 	keyListener     = "audiomuse.token"
 	keyDetails      = "details"
+	keyITunes       = "itunes"
 	keySongIDs      = "song_ids"
 	keyUserAgent    = "user_agent"
 )
@@ -54,7 +55,7 @@ var keys = []string{
 	keyAcoustID, keyAcoustIDUser, keyShare,
 	keyJellyfin, keyJellyfinKey, keyJellyfinPath,
 	keyAudioMuse, keyListener,
-	keyDetails, keySongIDs, keyUserAgent,
+	keyDetails, keyITunes, keySongIDs, keyUserAgent,
 }
 
 // secrets only come from the environment, so that the file can go into a
@@ -197,6 +198,18 @@ func (c *config) workers() (int, error) {
 	return n, nil
 }
 
+// shop returns the country of the iTunes store to ask, or nothing.
+func (c *config) shop() (string, error) {
+	country := strings.ToLower(strings.TrimSpace(c.text(keyITunes)))
+	if country == "" || country == "false" {
+		return "", nil
+	}
+	if len(country) != 2 || strings.Trim(country, "abcdefghijklmnopqrstuvwxyz") != "" {
+		return "", humane.New(fmt.Sprintf("%s has to be a country of two letters, such as de, not %q", keyITunes, country), "Change it in "+c.origin(keyITunes)+", or leave it out.")
+	}
+	return country, nil
+}
+
 func newConfigCommand(version string) *cobra.Command {
 	s := &settings{version: version}
 	cmd := &cobra.Command{
@@ -223,6 +236,9 @@ func showConfig(cmd *cobra.Command) error {
 		}
 	}
 	if _, err := c.workers(); err != nil {
+		return err
+	}
+	if _, err := c.shop(); err != nil {
 		return err
 	}
 	file := c.path

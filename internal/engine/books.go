@@ -136,7 +136,7 @@ func (e *Engine) hiddenBooks(ctx context.Context, d *store.Drop, ds []*match.Dec
 			continue
 		}
 		if x.Group == nil || x.Group.Loose && len(x.Group.Files()) == 1 {
-			if x.Kind == match.Ask {
+			if x.Kind == match.Ask || x.Kind == match.Named {
 				loose, of[x.File] = append(loose, x.File), x
 			}
 			continue

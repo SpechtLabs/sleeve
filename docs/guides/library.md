@@ -27,7 +27,7 @@ The search looks through titles, artists, albums and years. Accents don't matter
 
 sleeve writes only the fields you touched. It checks that the audio is still the same, sample for sample, before the new file takes the old one's place.
 
-If you clear the album, the songs become singles.
+If you clear the album, the songs become singles. For the other direction, see [Singles you already have](add-music.md#singles-you-already-have).
 
 ## Move songs
 

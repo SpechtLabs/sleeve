@@ -51,6 +51,8 @@ type stateView struct {
 	// Lookup says how many songs sleeve has looked up. It's missing if sleeve
 	// doesn't look up genre, tempo and mood.
 	Lookup *engine.Lookup `json:"lookup,omitempty"`
+	// Searched says for how many singles sleeve has looked for an album.
+	Searched *engine.Lookup `json:"searched,omitempty"`
 }
 
 const (
@@ -61,7 +63,7 @@ const (
 
 func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 	ctx, db := r.Context(), s.engine.DB
-	v := stateView{Version: s.cfg.Version, Watched: s.engine.WatchedDir(), Shares: s.engine.Shares(), Books: s.engine.Books(), Lookup: s.engine.Lookup(), Drops: []dropView{}}
+	v := stateView{Version: s.cfg.Version, Watched: s.engine.WatchedDir(), Shares: s.engine.Shares(), Books: s.engine.Books(), Lookup: s.engine.Lookup(), Searched: s.engine.Searched(), Drops: []dropView{}}
 	ds, err := db.Drops(ctx, recentDrops)
 	if err != nil {
 		s.problem(w, r, err)

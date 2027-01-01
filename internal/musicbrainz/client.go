@@ -252,6 +252,19 @@ func (c *Client) Albums(ctx context.Context, recording string) ([]Release, error
 	return out.Releases, err
 }
 
+// SearchRecordings runs a Lucene query over recordings. The results name the
+// releases that each one is on.
+func (c *Client) SearchRecordings(ctx context.Context, query string) ([]Recording, error) {
+	var out struct {
+		Recordings []Recording `json:"recordings"`
+	}
+	err := c.get(ctx, "recording", params{"query": query, "limit": pageSize}, &out)
+	if errors.Is(err, ErrNotFound) {
+		return nil, nil
+	}
+	return out.Recordings, err
+}
+
 // Release returns one release with everything on it.
 func (c *Client) Release(ctx context.Context, id string) (*Release, error) {
 	var out Release

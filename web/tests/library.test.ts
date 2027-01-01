@@ -9,6 +9,7 @@ import {
   fieldOf,
   finds,
   follow,
+  homes,
   move,
   plainName,
   portions,
@@ -22,7 +23,7 @@ import {
   valuesOf,
 } from "@/lib/library";
 import type { Retag, Song, SongTags } from "@/lib/types";
-import { edit, makeLibrary } from "../mock/library";
+import { edit, makeLibrary, moveHome } from "../mock/library";
 
 const song = (tags: Partial<SongTags> & { title: string }, more: Partial<Song> = {}): Song => {
   const all: SongTags = {
@@ -304,4 +305,28 @@ it("keeps every song of the mock through a merge", () => {
     { from: "Harbor Static/Lanterns EP (2011)", to: "Harbour Static/Lanterns EP (2011)", songs: 3 },
   ]);
   expect(twins(done.songs)).toEqual([]);
+});
+
+describe("albums for singles", () => {
+  const home = { artist: "Odile Marrow", album: "Glasshouse Weather", year: "2019", disc: 1, track: 2 };
+  it("counts the songs of each album, the largest first", () => {
+    const songs = [
+      single("Low Tide", {}),
+      { ...single("Ferry"), home: { ...home, album: "Cold Frames", year: undefined } },
+      { ...single("Slow Water"), home },
+      { ...single("Salt Road"), home },
+    ];
+    expect(homes(songs)).toEqual([
+      { name: "Odile Marrow: Glasshouse Weather (2019)", songs: 2 },
+      { name: "Odile Marrow: Cold Frames", songs: 1 },
+    ]);
+  });
+  it("moves a single to its album", () => {
+    const songs = makeLibrary();
+    const one = songs.find((each) => each.home) as Song;
+    const { songs: after, effect } = moveHome(songs, [one.path]);
+    expect(effect.songs).toBe(1);
+    expect(after.filter((each) => each.home)).toHaveLength(songs.filter((each) => each.home).length - 1);
+    expect(after.find((each) => each.path === effect.paths[0][1])?.tags.album).toBe(one.home?.album);
+  });
 });

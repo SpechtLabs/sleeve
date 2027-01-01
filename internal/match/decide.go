@@ -3,6 +3,7 @@ package match
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"regexp"
@@ -21,11 +22,12 @@ import (
 // Kind says what happens to a file.
 type Kind string
 
-// The outcomes. Only Album, Single and Tagged put a file into the library
+// The outcomes. Only Album, Single, Named and Tagged put a file into the library
 // without a person.
 const (
 	Album     Kind = "album"     // belongs to a track of a release
 	Single    Kind = "single"    // a known recording without its album
+	Named     Kind = "named"     // a song that only its tags and its file name describe
 	Tagged    Kind = "tagged"    // an album that only its own tags describe
 	Duplicate Kind = "duplicate" // a better copy exists in the same drop
 	Ask       Kind = "ask"       // a person has to decide
@@ -48,8 +50,10 @@ const (
 	missingSecs    = 8
 	surelyHeard    = 0.9
 	clearlyHeard   = 0.93 // enough for a song with a few seconds more or less
-	looseSecs      = 8
-	looseShare     = 0.04 // of the length
+	videoSecs      = 45   // a video has an intro or an end that the record lacks
+	videoShare     = 0.25
+	albumFiles     = 5       // that many files with one album title are an album, and not single songs
+	longestSong    = 15 * 60 // a mix, a show or a book needs a person
 )
 
 // Decision is what sleeve decided about one file, and why.
@@ -62,6 +66,7 @@ type Decision struct {
 	Kept       *music.File    `json:"-"` // the better copy of a duplicate
 	Kind       Kind           `json:"kind"`
 	Why        string         `json:"why,omitempty"`
+	Said       Said           `json:"-"` // names for a song without a recording
 	Evidence   []string       `json:"evidence,omitempty"`
 	Hits       []acoustid.Hit `json:"hits,omitempty"` // near misses, for the inbox
 	Candidates []*Candidate   `json:"-"`
@@ -101,6 +106,11 @@ func (m *Matcher) Decide(ctx context.Context, files []*music.File) ([]*Decision,
 	}
 	for _, g := range groups {
 		m.settleOddOnes(g, all)
+	}
+	if err := m.askByName(ctx, files, all); err != nil {
+		return nil, err
+	}
+	for _, g := range groups {
 		for copied, kept := range g.Copies {
 			f := byPathName[copied]
 			all[f] = &Decision{File: f, Kind: Duplicate, Kept: byPathName[kept], Evidence: []string{"second copy in the same loose album"}}
@@ -272,15 +282,16 @@ func (m *Matcher) settleOddOnes(g *Group, all map[*music.File]*Decision) {
 	}
 }
 
-// single identifies one file by its recording: sound, artist, title, version
-// and length all have to agree.
+// single identifies one file by its recording: sound, artist, title and
+// version have to agree. The length may differ by the intro of a video.
 func (m *Matcher) single(f *music.File) *Decision {
-	name := strings.ReplaceAll(stem(f.Path), "_opus-best", "")
+	said := Read(f)
+	name := Clean(stem(f.Path))
 	words := text.Key(f.Tags.Artist + " " + f.Tags.Title + " " + name)
 	titles := text.Key(name + " " + f.Tags.Title)
 	var near []acoustid.Hit
-	var best, loose *acoustid.Hit
-	gap, looseGap := math.Inf(1), math.Inf(1)
+	var best *acoustid.Hit
+	gap := math.Inf(1)
 	for _, h := range m.Hits[f.SHA256] {
 		if h.Title == "" {
 			continue
@@ -289,40 +300,176 @@ func (m *Matcher) single(f *music.File) *Decision {
 		if h.Duration > 0 {
 			diff = abs(f.Duration - h.Duration)
 		}
-		agrees := h.Score >= surelyHeard && names(h, words) && strings.Contains(titles, text.Core(h.Title)) &&
-			text.SameVersion(name, h.Title, "edit", "cover") && !coverOf(h, name)
-		if agrees && diff <= sameLengthSecs {
-			if diff < gap {
-				hit := h
-				best, gap = &hit, diff
-			}
-			continue
-		}
+		called := strings.Contains(titles, text.Core(h.Title)) || alike(said.Title, h.Title, sameTitle)
+		agrees := h.Score >= surelyHeard && called && (names(h, words) || said.Artist != "" && playedBy(h.Artists, said.Artist)) &&
+			text.SameVersion(name+" "+f.Tags.Title, h.Title, "edit", "cover") && !coverOf(h, name)
 		// The sound of a video starts or ends a little later than the record.
-		if agrees && h.Score >= clearlyHeard && diff <= min(looseSecs, looseShare*f.Duration) && diff < looseGap {
-			hit := h
-			loose, looseGap = &hit, diff
-		}
 		near = append(near, h)
-	}
-	if best == nil && loose != nil {
-		return &Decision{File: f, Kind: Single, Recording: loose, Evidence: []string{
-			fmt.Sprintf("AcoustID is %.0f%% sure", loose.Score*100), fmt.Sprintf("Artist and title agree, the length differs by %.0f s", looseGap),
-		}}
+		if agrees && diff < gap && (diff <= sameLengthSecs || h.Score >= clearlyHeard && diff <= min(videoSecs, videoShare*f.Duration)) {
+			hit := h
+			best, gap = &hit, diff
+		}
 	}
 	if best != nil {
-		return &Decision{File: f, Kind: Single, Recording: best, Evidence: []string{
-			fmt.Sprintf("AcoustID is %.0f%% sure", best.Score*100), "Artist, title and length agree",
-		}}
+		lengths := "Artist, title and length agree"
+		if gap > sameLengthSecs {
+			lengths = fmt.Sprintf("Artist and title agree, the length differs by %.0f s", gap)
+		}
+		return &Decision{File: f, Kind: Single, Recording: best, Said: said, Evidence: []string{fmt.Sprintf("AcoustID is %.0f%% sure", best.Score*100), lengths}}
 	}
 	slices.SortStableFunc(near, func(a, b acoustid.Hit) int {
 		return cmp.Compare(abs(f.Duration-a.Duration), abs(f.Duration-b.Duration))
 	})
-	d := &Decision{File: f, Kind: Ask, Why: WhyUnknown, Hits: near[:min(3, len(near))]}
+	d := &Decision{File: f, Kind: Ask, Why: WhyUnknown, Hits: near[:min(3, len(near))], Said: said}
 	if len(near) > 0 {
 		d.Why = WhyNoReliable
 	}
 	return d
+}
+
+// askByName gives the songs that AcoustID doesn't settle another chance. Their
+// names have to be confirmed by MusicBrainz, by the sound or by the tags.
+func (m *Matcher) askByName(ctx context.Context, files []*music.File, all map[*music.File]*Decision) error {
+	parts := map[string]int{} // how many files call the same album theirs
+	for _, f := range files {
+		if d := all[f]; d != nil && d.Kind == Ask && !nameless.MatchString(f.Tags.Album) {
+			parts[text.Key(f.Tags.Album)]++
+		}
+	}
+	for _, f := range files {
+		d := all[f]
+		if k := text.Key(f.Tags.Album); k != "" && parts[k] >= albumFiles {
+			continue // an album that MusicBrainz doesn't know stays together
+		}
+		if d == nil || d.Kind != Ask || f.Damaged() || f.Duration == 0 || f.Duration > longestSong {
+			continue
+		}
+		switch d.Why {
+		case WhyUnknown, WhyNoReliable:
+		case WhyNoCandidate, WhyOddTrack, WhyUncertain: // an album folder stays together, and a person sees all of it
+			if !d.Group.Loose || len(d.Group.Units) > 1 || Labeled(d.Group, m.Name) != "" {
+				continue
+			}
+			d.Said = Read(f)
+		default:
+			continue
+		}
+		if d.Said.Cover {
+			continue // who sings a cover is hard to tell
+		}
+		if err := m.byName(ctx, f, d); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (m *Matcher) byName(ctx context.Context, f *music.File, d *Decision) error {
+	var busy error
+	ways := append([]Names{d.Said.Names}, d.Said.Others...)
+	for _, n := range ways[:min(4, len(ways))] {
+		if n.Artist == "" || n.Title == "" || m.otherSong(f, n) {
+			continue
+		}
+		rs, err := m.Songs(ctx, n)
+		if err != nil && (m.Store == nil || !errors.Is(err, music.ErrUnreachable)) {
+			return err
+		}
+		if len(rs) == 0 {
+			busy = cmp.Or(busy, err)
+			found, err := m.listed(ctx, n, f.Duration)
+			if err != nil && !errors.Is(err, music.ErrUnreachable) {
+				return err
+			}
+			if len(found) > 0 {
+				d.Kind, d.Why, d.Said.Names = Named, "", Names{found[0].Artist, found[0].Title}
+				d.Evidence = []string{"Apple's catalog has a song with this artist, title and length"}
+				return nil
+			}
+			continue
+		}
+		slices.SortStableFunc(rs, func(a, b musicbrainz.Recording) int {
+			return cmp.Compare(abs(f.Duration-float64(a.Length)/1000), abs(f.Duration-float64(b.Length)/1000))
+		})
+		r := &rs[0]
+		if fitsLength(f.Duration, r.Length, false) {
+			d.Kind, d.Why = Single, ""
+			d.Recording = &acoustid.Hit{ID: r.ID, Title: r.Title, Artists: credited(r.ArtistCredit), Duration: float64(r.Length) / 1000}
+			d.Evidence = []string{"MusicBrainz has a song with this artist, title and length"}
+			return nil
+		}
+		d.Kind, d.Why = Named, ""
+		if i := slices.IndexFunc(rs, func(r musicbrainz.Recording) bool { return text.SameVersion(n.Title, r.Title) }); i >= 0 {
+			r = &rs[i] // an edit of another length is another song
+		} else {
+			r = &musicbrainz.Recording{Title: n.Title, ArtistCredit: r.ArtistCredit}
+		}
+		d.Said.Names = Names{musicbrainz.CreditName(r.ArtistCredit), n.Title}
+		if text.Key(n.Title) != text.Key(r.Title) && text.Key(text.WithoutGuests(r.Title)) != "" {
+			d.Said.Title = r.Title
+		}
+		d.Evidence = []string{"MusicBrainz knows this artist with this title, in another length"}
+		return nil
+	}
+	if busy != nil {
+		return busy // later, MusicBrainz may know more
+	}
+	if h := m.unnamed(f, d.Said); h != nil {
+		d.Kind, d.Why, d.Recording = Single, "", h
+		d.Evidence = []string{fmt.Sprintf("AcoustID is %.0f%% sure", h.Score*100), "Title and length agree, and nobody else has such a song"}
+		return nil
+	}
+	if n := d.Said; n.Sure && !m.otherSong(f, n.Names) {
+		d.Kind, d.Why = Named, ""
+		d.Evidence = []string{"The tags name artist and title, and nothing speaks against them"}
+	}
+	return nil
+}
+
+// otherSong says whether the sound is another song by the same artist. Then
+// somebody mixed up the names.
+func (m *Matcher) otherSong(f *music.File, n Names) bool {
+	other := false
+	for _, h := range m.Hits[f.SHA256] {
+		if h.Score < surelyHeard || h.Title == "" || h.Duration > 0 && abs(h.Duration-f.Duration) > sameLengthSecs || !playedBy(h.Artists, n.Artist) {
+			continue
+		}
+		if alike(h.Title, n.Title, 0.6) || strings.Contains(text.Key(h.Title), text.Core(n.Title)) {
+			return false
+		}
+		other = true
+	}
+	return other
+}
+
+// unnamed finds the performer of a file that names only its title, or that
+// names an uploader instead. Every sure hit with this title has to be by the
+// same artist.
+func (m *Matcher) unnamed(f *music.File, said Said) *acoustid.Hit {
+	var best *acoustid.Hit
+	titles := append(make([]string, 0, 1+len(said.Others)), said.Title)
+	for _, n := range said.Others {
+		titles = append(titles, n.Title)
+	}
+	for _, h := range m.Hits[f.SHA256] {
+		if h.Score < surelyHeard || h.Title == "" || len(h.Artists) == 0 || h.Duration == 0 || abs(h.Duration-f.Duration) > sameLengthSecs {
+			continue
+		}
+		if !slices.ContainsFunc(titles, func(t string) bool { return t != "" && titled(t, h.Title) }) {
+			continue
+		}
+		if best != nil && !playedBy(best.Artists, h.Artists[0]) && !playedBy(h.Artists, best.Artists[0]) {
+			return nil
+		}
+		if best == nil || abs(h.Duration-f.Duration) < abs(best.Duration-f.Duration) {
+			hit := h
+			best = &hit
+		}
+	}
+	if best != nil && said.Sure && best.Score < 0.95 { // it has to outweigh the tags
+		return nil
+	}
+	return best
 }
 
 func names(h acoustid.Hit, words string) bool {

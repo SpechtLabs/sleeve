@@ -30,9 +30,10 @@ Everything is JSON under `/api`, same origin, and no login code in the API itsel
 | `POST /api/attic/delete` `{paths}` | `{freed}`. For good; ask first |
 | `GET /api/gaps` | `{ready, unchecked, albums: [{dir, artist, album, release, year, marks: [bool], missing: [title], silent: ["DVD"], hidden}]}`. An album with only `silent` belongs to "Discs sleeve can't fill" |
 | `POST /api/gaps/hide` `{release, hidden}` | |
-| `GET /api/library` | `[Song]`, every song of the library: `{path, dir, tags: {title, artist, albumartist, album, year, genre, bpm, moods: [word], track, disc, …}, found?: {genre?, bpm?, moods?}, cover?, codec, size, duration, rate, bits?, bitrate, damaged?}`. `cover` is missing until sleeve has looked, and `found` is what the file lacks and sleeve knows |
+| `GET /api/library` | `[Song]`, every song of the library: `{path, dir, tags: {title, artist, albumartist, album, year, genre, bpm, moods: [word], track, disc, …}, found?: {genre?, bpm?, moods?}, home?: {artist, album, year?, disc, track}, cover?, codec, size, duration, rate, bits?, bitrate, damaged?}`. `cover` is missing until sleeve has looked, `found` is what the file lacks and sleeve knows, and `home` is the album that a single belongs to |
 | `POST /api/library/edit` `{steps: [{songs: [path], set: Fields}], try}` | Changes tags and answers with an `Effect`. All steps count as one change. With `try` it changes nothing and says what would happen |
 | `POST /api/library/details` `{songs}` | Writes what `found` says into these songs. Send a hundred at a time, each request is one change. An `Effect` |
+| `POST /api/library/albums` `{songs, try?}` | Moves these singles to their `home`. Send a hundred at a time, each request is one change. An `Effect` |
 | `POST /api/library/cover` `{songs, picture?}` | Another cover for the albums and singles of these songs. `picture` is a JPEG or PNG in base64; without it, sleeve asks the Cover Art Archive. An `Effect` |
 | `POST /api/library/compare` `{songs, link}` | `{id, kind: "release" \| "recording", title, artist, year, songs: [{path, tags?, off, fits}], missing: [title]}`, changes nothing |
 | `POST /api/library/link` `{songs, link, only}` | Writes what the comparison said to the songs in `only`. An `Effect` |
