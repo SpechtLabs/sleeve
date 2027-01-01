@@ -24,7 +24,7 @@ var (
 	// "(Deluxe Edition)" or "[2022 Remaster]": the same album to most people.
 	storeExtras = regexp.MustCompile(`(?i)\s*[(\[][^()\[\]]*\b(edition|version|remaster(ed)?|deluxe|bonus|expanded|anniversary|explicit)\b[^()\[\]]*[)\]]`)
 	storeSingle = regexp.MustCompile(`(?i)\s-\s(single|ep)$`)
-	collection  = regexp.MustCompile(`(?i)\b(best of|greatest|hits|collection|anthology|essentials?|singles|playlist|karaoke|tribute|platinum|gold)\b`)
+	collection  = regexp.MustCompile(`(?i)\b(best of|greatest|hits|collection|anthology|essentials?|singles|playlist|karaoke|tribute|platinum|gold|box|box ?set|complete|original album series)\b`)
 )
 
 // listed asks the catalog for a song and returns what fits by artist, title,
@@ -40,7 +40,7 @@ func (m *Matcher) listed(ctx context.Context, n Names, seconds float64) ([]itune
 	var out []itunes.Song
 	for _, wide := range []bool{false, true} {
 		for i := range all {
-			if s := all[i]; titled(n.Title, s.Title) && playedBy([]string{s.Artist}, n.Artist) && withGuests(n, s.Artist+" "+s.Title) && s.Length > 0 && fitsLength(seconds, s.Length, wide) && (!wide || text.SameVersion(n.Title, s.Title)) {
+			if s := all[i]; titled(n.Title, s.Title) && playedBy([]string{s.Artist}, n.Artist) && withGuests(n, s.Artist+" "+s.Title) && s.Length > 0 && fitsLength(seconds, s.Length, wide) && (!wide || sameTake(n.Title, s.Title)) {
 				out = append(out, s)
 			}
 		}

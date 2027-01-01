@@ -94,3 +94,9 @@ func TestASingleInTheShopIsNoAlbum(t *testing.T) {
 		t.Errorf("rank %d", r)
 	}
 }
+
+func TestSameTake(t *testing.T) {
+	if !sameTake("Slow Water", "Slow Water") || sameTake("Slow Water (live)", "Slow Water (live)") || sameTake("Slow Water", "Slow Water (Club Edit)") {
+		t.Error("another length is fine for a video of the record, and for nothing else")
+	}
+}

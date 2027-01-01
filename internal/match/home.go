@@ -80,7 +80,7 @@ func (m *Matcher) Home(ctx context.Context, s *Song, have []Shelf) (*Spot, error
 		for _, fits := range []func(r *musicbrainz.Recording) bool{
 			func(r *musicbrainz.Recording) bool { return fitsLength(s.Seconds, r.Length, false) },
 			func(r *musicbrainz.Recording) bool {
-				return fitsLength(s.Seconds, r.Length, true) && text.SameVersion(s.Title, r.Title)
+				return fitsLength(s.Seconds, r.Length, true) && sameTake(s.Title, r.Title)
 			},
 			func(r *musicbrainz.Recording) bool { return r.Length == 0 && text.SameVersion(s.Title, r.Title) }, // nobody knows
 		} {
@@ -174,6 +174,12 @@ func fitsLength(seconds float64, ms int, wide bool) bool {
 		return ms > 0 && off <= min(wideSecs, max(closeSecs, wideShare*seconds))
 	}
 	return ms > 0 && off <= closeSecs
+}
+
+// sameTake says whether two songs can be the same recording although their
+// lengths differ. A live song of another length is another concert.
+func sameTake(a, b string) bool {
+	return text.SameVersion(a, b) && !text.Versions(a)["live"]
 }
 
 // put adds a release to its album, if it's one where the song could be at
@@ -296,7 +302,7 @@ func Locate(r *musicbrainz.Release, s *Song) *Fit {
 		for k := range med.Tracks {
 			t := &med.Tracks[k]
 			same := s.Recording != "" && t.Recording.ID == s.Recording
-			if !same && (!titled(s.Title, t.Title) || !text.SameVersion(s.Title, t.Title+" "+t.Recording.Disambiguation, "edit") || t.Length > 0 && !fitsLength(s.Seconds, t.Length, true) || !fitsLength(s.Seconds, t.Length, false) && !text.SameVersion(s.Title, t.Title)) {
+			if !same && (!titled(s.Title, t.Title) || !text.SameVersion(s.Title, t.Title+" "+t.Recording.Disambiguation, "edit") || t.Length > 0 && !fitsLength(s.Seconds, t.Length, true) || !fitsLength(s.Seconds, t.Length, false) && !sameTake(s.Title, t.Title)) {
 				continue
 			}
 			fit := &Fit{Track: t, Medium: med.Position, Titles: text.Similarity(s.Title, t.Title), Seconds: noLength, Acoustic: same, Version: true, OK: true}
