@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"go.senan.xyz/taglib"
@@ -45,7 +46,7 @@ var full = &Set{
 	Title: "Tïtle’s", Artist: "東京 feat. Guest", AlbumArtist: "東京", Album: "Album", Genre: "Rock", Year: "1999",
 	OriginalDate: "1999-02-01", ReleaseDate: "2004", Recording: "rec", ID: "SONG1", ReleaseTrack: "rt", Release: "rel", ReleaseGroup: "rg",
 	ArtistIDs: []string{"a1", "a2"}, AlbumArtistIDs: []string{"a1"}, Track: 3, TrackTotal: 12, Disc: 1, DiscTotal: 2,
-	Moods: []string{"party", "sad"}, BPM: 146,
+	Moods: []string{"party", "sad"}, BPM: 146, Artists: []string{"東京", "AC/DC"}, AlbumArtists: []string{"東京", "Guest"}, Producers: []string{"Bo Lind", "Ada & Co"},
 }
 
 func TestWriteKeepsAudio(t *testing.T) {
@@ -86,6 +87,9 @@ func TestWriteKeepsAudio(t *testing.T) {
 			}
 			if got.Title != full.Title || got.Artist != full.Artist || got.AlbumArtist != full.AlbumArtist || got.Track != 3 || got.Disc != 1 || got.Year() != "1999" {
 				t.Errorf("tags: %+v", got)
+			}
+			if set, err := ReadSet(p); err != nil || !slices.Equal(set.Artists, full.Artists) || !slices.Equal(set.AlbumArtists, full.AlbumArtists) || !slices.Equal(set.Producers, full.Producers) {
+				t.Errorf("artists: %+v, %v", set, err)
 			}
 			raw, err := taglib.ReadTags(p)
 			if err != nil {

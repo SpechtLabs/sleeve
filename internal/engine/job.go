@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -17,6 +18,7 @@ import (
 const (
 	JobDetails = "details" // writes genre, tempo and mood
 	JobAlbums  = "albums"  // moves singles to their albums
+	JobArtists = "artists" // names artists who share a song on their own
 )
 
 const (
@@ -72,7 +74,7 @@ func (e *Engine) Job() *Job {
 
 // StartJob works on these songs in the background.
 func (e *Engine) StartJob(ctx context.Context, kind string, songs []string) error {
-	if kind != JobDetails && kind != JobAlbums {
+	if !slices.Contains([]string{JobDetails, JobAlbums, JobArtists}, kind) {
 		return answer("There's no job called %q.", kind)
 	}
 	if len(songs) == 0 {
@@ -225,8 +227,11 @@ func (e *Engine) nextPart(ctx context.Context, size int) (kind string, part []st
 
 func (e *Engine) jobPart(ctx context.Context, kind string, songs []string) (int, error) {
 	run := e.WriteDetails
-	if kind == JobAlbums {
+	switch kind {
+	case JobAlbums:
 		run = func(ctx context.Context, songs []string) (*Effect, error) { return e.MoveHome(ctx, songs, false) }
+	case JobArtists:
+		run = func(ctx context.Context, songs []string) (*Effect, error) { return e.NameArtists(ctx, songs, false) }
 	}
 	out, err := run(ctx, songs)
 	if errors.Is(err, errNothing) { // somebody was faster, or the song is gone

@@ -593,6 +593,7 @@ const singleReasons: Partial<Record<Question["why"], string>> = {
   unknown: "The fingerprint service doesn't know this recording, so there's nothing to check the tags against.",
   "no-reliable":
     "The fingerprint points to a recording, but artist, title or length don't agree with it. That's typical for a cover.",
+  clip: "The song with this name is much longer, so this may be a teaser. Discard it, or file it if you want to keep it.",
   "no-candidate": "MusicBrainz has no recording that fits this file.",
   "odd-track": "This file doesn't fit the release that the rest of its folder belongs to.",
   "second-file": "The album already has a file for this track, and this one isn't the same audio.",

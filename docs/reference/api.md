@@ -34,7 +34,8 @@ Everything is JSON under `/api`, same origin, and no login code in the API itsel
 | `POST /api/library/edit` `{steps: [{songs: [path], set: Fields}], try}` | Changes tags and answers with an `Effect`. All steps count as one change. With `try` it changes nothing and says what would happen |
 | `POST /api/library/details` `{songs}` | Writes what `found` says into these songs while you wait, as one change. An `Effect`. For more than a few songs, start a job |
 | `POST /api/library/albums` `{songs, try?}` | Moves these singles to their `home` while you wait, as one change. An `Effect`. For more than a few songs, start a job |
-| `POST /api/library/job` `{kind: "details" \| "albums", songs}` | Does the same in the background, 50 songs per change, and answers at once with 204. It goes on after a restart. There's one job at a time, a second one gets a 409 |
+| `POST /api/library/artists` `{songs, try?}` | Gives the artists who share one of these songs a name of their own, and producers their own tag, as MusicBrainz lists them. No file moves. An `Effect` with `names: [{path, was, artist, artists?, albumArtists?, producers?}]` |
+| `POST /api/library/job` `{kind: "details" \| "albums" \| "artists", songs}` | Does the same in the background, 50 songs per change, and answers at once with 204. It goes on after a restart. There's one job at a time, a second one gets a 409 |
 | `DELETE /api/library/job` | Ends the job after the songs it's writing. A job that has ended disappears from the state |
 | `POST /api/library/cover` `{songs, picture?}` | Another cover for the albums and singles of these songs. `picture` is a JPEG or PNG in base64; without it, sleeve asks the Cover Art Archive. An `Effect` |
 | `POST /api/library/compare` `{songs, link}` | `{id, kind: "release" \| "recording", title, artist, year, songs: [{path, tags?, off, fits}], missing: [title]}`, changes nothing |
@@ -83,6 +84,7 @@ Everything is JSON under `/api`, same origin, and no login code in the API itsel
 |---|---|---|
 | `uncertain`, `no-candidate` (several files) | Which edition is this? / What is this album? | `release`, `tags` with album, `discard` |
 | `unknown`, `no-reliable`, `no-candidate` (one file) | Who made this recording? | `tags` (with `pattern` for a rule), `recording`, `discard` |
+| `clip` | Is this only a clip? The song with this name is much longer; `hits` has it if MusicBrainz knows it | `discard`, `tags`, `recording` |
 | `odd-track`, `second-file` | Does this song belong to the album? | `bonus` if `existing`, `tags`, `discard` |
 | `damaged` | This file is damaged. Keep it anyway? | `release` with the candidate, `tags`, `discard` |
 | `replace` | Replace your copy with this one? | `replace`, `keep-both`, `discard` (keep mine) |

@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/spechtlabs/sleeve/internal/engine"
@@ -95,6 +96,19 @@ func (s *Server) stopJob(w http.ResponseWriter, r *http.Request) {
 
 // moveHome moves singles to the albums that the page has shown.
 func (s *Server) moveHome(w http.ResponseWriter, r *http.Request) {
+	s.onSongs(w, r, s.engine.MoveHome)
+}
+
+// nameArtists gives the artists who share a song a name of their own.
+func (s *Server) nameArtists(w http.ResponseWriter, r *http.Request) {
+	s.onSongs(w, r, s.engine.NameArtists)
+}
+
+// songWork changes songs, or only says what it would change.
+type songWork func(ctx context.Context, songs []string, try bool) (*engine.Effect, error)
+
+// onSongs does something with songs, or says what it would do.
+func (s *Server) onSongs(w http.ResponseWriter, r *http.Request, do songWork) {
 	var in struct {
 		Songs []string `json:"songs"`
 		Try   bool     `json:"try"`
@@ -103,7 +117,7 @@ func (s *Server) moveHome(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	noDeadline(w)
-	out, err := s.engine.MoveHome(r.Context(), in.Songs, in.Try)
+	out, err := do(r.Context(), in.Songs, in.Try)
 	s.effect(w, r, out, err)
 }
 

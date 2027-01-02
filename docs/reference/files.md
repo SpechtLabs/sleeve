@@ -72,6 +72,8 @@ When sleeve files a song, it writes one clean set and removes everything else, i
 | Tag | From |
 | --- | ---- |
 | Title, artist, album, album artist | MusicBrainz, or your answer |
+| Every artist of the song and of the album on their own (`ARTISTS`, `ALBUMARTISTS`) | MusicBrainz, if it lists several. Artist and album artist keep the credit as it's printed |
+| Producer (`PRODUCER`) | MusicBrainz, if the artist credit says "prod." They leave the artist |
 | Track, disc and their totals | MusicBrainz |
 | Year, original date, release date | MusicBrainz. Singles keep your year if it's earlier |
 | Genre | Your files. Fillers such as *Other* or *Unknown* are dropped. With [details](../guides/details.md) switched on, ListenBrainz fills in what's missing |

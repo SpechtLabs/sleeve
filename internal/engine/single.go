@@ -134,7 +134,13 @@ func shelves(ts []*store.Track) []match.Shelf {
 func (e *Engine) named(ctx context.Context, d *store.Drop, row *store.File, x *match.Decision) error {
 	n := x.Said
 	set := &tags.Set{Title: library.Text(n.Title), Artist: library.Text(n.Artist), Year: x.File.Tags.Year(), Album: tags.Singles}
+	if len(x.Credit) > 0 {
+		library.Credit(set, x.Credit)
+	}
 	set.AlbumArtist = library.MainArtist(set.Artist)
+	if len(x.Credit) > 0 && text.Key(x.Credit[0].Name) == text.Key(set.AlbumArtist) {
+		set.AlbumArtistIDs = []string{x.Credit[0].Artist.ID}
+	}
 	it := &item{row: row, file: x.File, set: set, evidence: x.Evidence}
 	if t := x.File.Tags; t.Delivered {
 		set.AlbumArtist = cmp.Or(library.Text(t.AlbumArtist), set.AlbumArtist)
@@ -272,9 +278,33 @@ func (e *Engine) stray(ctx context.Context, d *store.Drop, row *store.File, x *m
 		return e.DB.UsedRule(ctx, r.ID)
 	}
 	if x.Kind == match.Named {
+		whole, err := e.wholeOf(ctx, x)
+		if err != nil {
+			return err
+		}
+		if whole != nil {
+			x.Kind, x.Why = match.Ask, match.WhyClip
+		}
+	}
+	if x.Kind == match.Named {
 		return e.orAsk(ctx, d, []*item{{row: row, file: x.File}}, e.named(ctx, d, row, x))
 	}
 	return e.ask(ctx, d, &question{Why: x.Why, Book: hint, Title: nameOf(x.File), Hits: x.Hits, Candidates: summaries(x.Candidates, x.Group), Suggestion: guess}, []*store.File{row}, []*music.File{x.File})
+}
+
+// wholeOf finds a song in the library that this file is only a clip of.
+func (e *Engine) wholeOf(ctx context.Context, x *match.Decision) (*store.Track, error) {
+	mine, err := e.DB.TracksBy(ctx, library.MainArtist(library.Text(x.Said.Artist)))
+	if err != nil {
+		return nil, err
+	}
+	i := slices.IndexFunc(mine, func(t *store.Track) bool {
+		return match.IsClip(x.File.Duration, t.File.Duration) && text.Key(t.Tags.Title) == text.Key(x.Said.Title)
+	})
+	if i < 0 {
+		return nil, nil
+	}
+	return mine[i], nil
 }
 
 // contradicts says whether the sound clearly belongs to somebody else.

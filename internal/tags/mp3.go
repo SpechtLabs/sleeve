@@ -131,8 +131,13 @@ func id3(s *Set, cover []byte, more ...frame) []byte {
 	}
 	text("TCON", s.Genre)
 	text("TBPM", positive(s.BPM))
-	for _, m := range s.Moods { // ID3v2.3 has no frame for it, and one of these per mood is what programs read
-		extra(mood, m)
+	for _, x := range []struct {
+		name string
+		all  []string
+	}{{mood, s.Moods}, {artists, s.Artists}, {albumArtists, s.AlbumArtists}, {producer, s.Producers}} {
+		for _, v := range x.all { // ID3v2.3 has no lists, and one of these per value is what programs read
+			extra(x.name, v)
+		}
 	}
 	if s.Recording != "" {
 		frame(frameIdentifier, append([]byte(musicBrainzUFID), s.Recording...))

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 
 	"golang.org/x/text/unicode/norm"
@@ -99,27 +100,72 @@ func AlbumTags(r *musicbrainz.Release, fit *match.Fit, edition string) *tags.Set
 		credit = r.ArtistCredit
 	}
 	s := &tags.Set{
-		Title: Text(x.Title), Artist: Text(musicbrainz.CreditName(credit)), AlbumArtist: Text(albumArtist), Album: Text(album),
+		Title: Text(x.Title), AlbumArtist: Text(albumArtist), Album: Text(album),
 		Track: x.Position, TrackTotal: total, Disc: fit.Medium, DiscTotal: len(r.Media),
 		Year: first[:min(4, len(first))], OriginalDate: first, ReleaseDate: r.Date,
 		Recording: x.Recording.ID, ReleaseTrack: x.ID, Release: r.ID, ReleaseGroup: r.ReleaseGroup.ID, AlbumArtistIDs: ids,
 	}
-	for _, c := range credit {
+	Credit(s, credit)
+	CreditAlbum(s, r.ArtistCredit[:len(ids)])
+	return s
+}
+
+// Credit says who made a song: everybody on their own, and together as it's
+// printed. Producers in the credit get a tag of their own.
+func Credit(s *tags.Set, credit []musicbrainz.Credit) {
+	s.ArtistIDs, s.Artists, s.Producers = nil, nil, nil
+	n := len(credit)
+	if i := slices.IndexFunc(credit, func(c musicbrainz.Credit) bool { return producedBy.MatchString(c.JoinPhrase) }); i >= 0 {
+		n = i + 1
+	}
+	shown := slices.Clone(credit[:n])
+	if n < len(credit) {
+		shown[n-1].JoinPhrase = ""
+		s.Producers = names(credit[n:])
+	}
+	s.Artist = Text(musicbrainz.CreditName(shown))
+	for _, c := range shown {
 		s.ArtistIDs = append(s.ArtistIDs, c.Artist.ID)
 	}
-	return s
+	if n > 1 {
+		s.Artists = names(shown)
+	}
+}
+
+// CreditAlbum names the artists of an album on their own if there are several.
+func CreditAlbum(s *tags.Set, credit []musicbrainz.Credit) {
+	if s.AlbumArtists = nil; len(credit) > 1 {
+		s.AlbumArtists = names(credit)
+	}
+}
+
+var (
+	producedBy = regexp.MustCompile(`(?i)\bprod(\.|uce[dr]|uziert|\b)`)
+	latin      = regexp.MustCompile(`\p{Latin}`)
+)
+
+// names returns the main name of every artist, so that an artist has one name
+// on all songs. One that can't be read here stays as the credit writes it.
+func names(credit []musicbrainz.Credit) []string {
+	out := make([]string, 0, len(credit))
+	for _, c := range credit {
+		name := c.Artist.Name
+		if name == "" || !latin.MatchString(name) && latin.MatchString(c.Name) {
+			name = c.Name
+		}
+		out = append(out, Text(name))
+	}
+	return out
 }
 
 // SingleTags are the tags for a recording that has no album here. ownYear is
 // the year in the file's own tags.
 func SingleTags(r *musicbrainz.Recording, ownYear string) *tags.Set {
-	s := &tags.Set{Title: Text(r.Title), Artist: Text(musicbrainz.CreditName(r.ArtistCredit)), Album: tags.Singles, Recording: r.ID}
+	s := &tags.Set{Title: Text(r.Title), Album: tags.Singles, Recording: r.ID}
 	if len(r.ArtistCredit) > 0 {
 		s.AlbumArtist, s.AlbumArtistIDs = Text(r.ArtistCredit[0].Name), []string{r.ArtistCredit[0].Artist.ID}
 	}
-	for _, c := range r.ArtistCredit {
-		s.ArtistIDs = append(s.ArtistIDs, c.Artist.ID)
-	}
+	Credit(s, r.ArtistCredit)
 	s.Year = r.FirstReleaseDate[:min(4, len(r.FirstReleaseDate))]
 	if s.Year == "" || ownYear != "" && ownYear < s.Year {
 		s.Year = ownYear

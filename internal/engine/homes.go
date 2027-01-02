@@ -303,7 +303,8 @@ func (e *Engine) joined(ctx context.Context, s *tags.Set, h *Home) (*tags.Set, b
 			return nil, false, nil
 		}
 		o := &t.Tags
-		set.Album, set.AlbumArtist, set.Year, set.AlbumArtistIDs = o.Album, o.AlbumArtist, o.Year, o.AlbumArtistIDs
+		set.Album, set.AlbumArtist, set.Year = o.Album, o.AlbumArtist, o.Year
+		set.AlbumArtistIDs, set.AlbumArtists = o.AlbumArtistIDs, o.AlbumArtists
 		set.Release, set.ReleaseGroup, set.OriginalDate, set.ReleaseDate = o.Release, o.ReleaseGroup, o.OriginalDate, o.ReleaseDate
 		set.DiscTotal = o.DiscTotal
 	}
@@ -335,7 +336,8 @@ func agree(sets map[string]*tags.Set) {
 		}
 		for _, o := range sets {
 			if s != o && same(s, o) && (o.Release != "" || o.Year > s.Year) {
-				s.Album, s.AlbumArtist, s.Year, s.AlbumArtistIDs = o.Album, o.AlbumArtist, o.Year, o.AlbumArtistIDs
+				s.Album, s.AlbumArtist, s.Year = o.Album, o.AlbumArtist, o.Year
+				s.AlbumArtistIDs, s.AlbumArtists = o.AlbumArtistIDs, o.AlbumArtists
 				s.Release, s.ReleaseGroup, s.OriginalDate, s.ReleaseDate = o.Release, o.ReleaseGroup, o.OriginalDate, o.ReleaseDate
 				s.TrackTotal, s.DiscTotal = o.TrackTotal, o.DiscTotal
 				if o.Release != "" {
