@@ -178,7 +178,7 @@ func (e *Engine) workOnJob(ctx context.Context) time.Duration {
 			e.noteJob(ctx, func(j *savedJob) { j.Waiting = true })
 			return jobPause
 		case err != nil && len(part) > 1:
-			size = 1 // find the one that fails; the others don't have to suffer
+			size = len(part) / 2 // close in on the one that fails; the others don't have to suffer
 			continue
 		case err != nil:
 			bad++
@@ -199,9 +199,7 @@ func (e *Engine) workOnJob(ctx context.Context) time.Duration {
 				j.did(len(part))
 			})
 		}
-		if size == 1 && e.jobDone()%jobPortion == 0 {
-			size = jobPortion
-		}
+		size = min(2*size, jobPortion)
 	}
 	return 0
 }
@@ -238,15 +236,6 @@ func (e *Engine) jobPart(ctx context.Context, kind string, songs []string) (int,
 		return 0, err
 	}
 	return out.Songs, nil
-}
-
-func (e *Engine) jobDone() int {
-	e.jobs.mu.Lock()
-	defer e.jobs.mu.Unlock()
-	if e.jobs.now == nil { // it gave up, and somebody has seen that
-		return 0
-	}
-	return e.jobs.now.Done
 }
 
 // noteJob changes the job, saves it and tells the page.
