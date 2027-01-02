@@ -266,3 +266,24 @@ func TestMoodsOf(t *testing.T) {
 		})
 	}
 }
+
+func TestWMATakesTwoMoods(t *testing.T) {
+	b := newBench(t)
+	b.archive()
+	b.drop(b.rip("one", ".wma", 1, 2, 3, 4))
+	b.e.cfg.Details = true
+	if err := b.e.lookUp(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	song := paths(".wma", 1)[0]
+	out, err := b.e.WriteDetails(t.Context(), []string{song})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := b.tags(song); len(got.Moods) != 2 || got.BPM != 96 {
+		t.Errorf("%+v", got)
+	}
+	if err := b.e.Undo(t.Context(), out.Change); err != nil {
+		t.Error(err)
+	}
+}

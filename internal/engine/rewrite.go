@@ -173,7 +173,7 @@ func adopt(file string, x *store.Edit) (*tags.Set, error) {
 func sameWords(a, b *tags.Set) bool {
 	return a.Title == b.Title && a.Artist == b.Artist && a.AlbumArtist == b.AlbumArtist && a.Album == b.Album &&
 		a.Genre == b.Genre && a.Year == b.Year && a.Track == b.Track && a.Disc == b.Disc && a.ID == b.ID &&
-		a.BPM == b.BPM && slices.Equal(a.Moods, b.Moods)
+		a.BPM == b.BPM && slices.Equal(slices.Sorted(slices.Values(a.Moods)), slices.Sorted(slices.Values(b.Moods))) // WMA turns their order around
 }
 
 // moveRest takes care of what isn't music: an album that moves takes its cover

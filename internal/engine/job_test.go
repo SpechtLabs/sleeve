@@ -45,6 +45,10 @@ func TestAJobSurvivesARestartAndSkipsBadSongs(t *testing.T) {
 	if j := b.e.Job(); j.Done != 5 || j.Total != 5 || j.Changed != 3 || j.Failed != 1 || !strings.Contains(j.Problem, songs[1]) {
 		t.Errorf("%+v", j)
 	}
+	changes, err := b.e.DB.History(t.Context(), 0, 10)
+	if err != nil || len(changes) != 3 { // the drop, the first song, and the two after the damaged one
+		t.Errorf("%d changes, %v", len(changes), err)
+	}
 	if set := b.tags(songs[0]); set.Genre != "Dream Pop" {
 		t.Errorf("genre %q", set.Genre)
 	}
