@@ -629,7 +629,8 @@ func (e *Engine) answerBonus(ctx context.Context, d *store.Drop, q *store.Questi
 	for i, f := range files {
 		g, set := suggest(f), last
 		set.Track = at + i + 1
-		set.Title, set.Artist, set.ArtistIDs = library.Text(g.Title), last.AlbumArtist, last.AlbumArtistIDs
+		set.Title, set.Artist = library.Text(g.Title), last.AlbumArtist
+		set.ArtistIDs, set.Artists, set.Producers = last.AlbumArtistIDs, last.AlbumArtists, nil
 		if len(files) == 1 && a.Title != "" {
 			set.Title = library.Text(a.Title)
 		}

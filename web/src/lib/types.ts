@@ -80,7 +80,7 @@ export interface Details {
 
 /** Work on many songs that goes on without the page. */
 export interface Job {
-  kind: "details" | "albums";
+  kind: "details" | "albums" | "artists";
   done: number;
   total: number;
   changed: number;
@@ -314,6 +314,7 @@ export type Why =
   | "no-candidate"
   | "unknown"
   | "no-reliable"
+  | "clip"
   | "odd-track"
   | "second-file"
   | "damaged"

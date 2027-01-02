@@ -62,6 +62,7 @@ func New(cfg Config, e *engine.Engine, page http.Handler, log *slog.Logger) (htt
 	api.HandleFunc("POST /api/library/job", s.startJob)
 	api.HandleFunc("DELETE /api/library/job", s.stopJob)
 	api.HandleFunc("POST /api/library/albums", s.moveHome)
+	api.HandleFunc("POST /api/library/artists", s.nameArtists)
 	api.HandleFunc("POST /api/library/cover", s.setCover)
 	api.HandleFunc("POST /api/library/compare", s.compareSongs)
 	api.HandleFunc("POST /api/library/link", s.useLink)

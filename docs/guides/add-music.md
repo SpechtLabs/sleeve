@@ -38,6 +38,14 @@ A song that never was on an album is filed under `Artist/Singles/`. That's also 
 
 Names don't have to be tidy. sleeve reads `Lanterns - Odile Marow (Official Video).mp3` in both directions, forgives a typo, and files the song without asking if the artist, the title and the length fit a song it finds. MusicBrainz is overloaded at times; [a second catalogue](../reference/settings.md#itunes) helps with that.
 
+A file that lasts less than 60% of the song MusicBrainz or your library knows becomes a question. Artists put teasers of 30 seconds on YouTube, and those shouldn't end up between your songs.
+
+## Songs by several artists
+
+"Odile Marrow & Bo Lind" stays one song with the line you know, but sleeve also names both artists on their own. Navidrome and other servers that read these tags then show it under Odile Marrow and under Bo Lind. A name is only taken apart if MusicBrainz lists the artists one by one, so a band called "Bo & the Lanterns" stays whole. Producers move from the artist to a tag of their own.
+
+New songs get this right away. For songs that are in the library already, start the [job `artists`](../reference/api.md).
+
 ## Singles you already have
 
 Once it has nothing else to do, sleeve goes through the singles in your library and looks for their albums. The Library page then offers to move them. Nothing moves until you say so, playlists and ratings stay with the songs, and [undo](undo.md) takes it back. More than 25 singles move in the background, so you can close the page.

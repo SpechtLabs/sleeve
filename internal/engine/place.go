@@ -317,6 +317,11 @@ func editionLabels(r *musicbrainz.Release) []string {
 
 // spell uses the spelling of an artist that the library already has.
 func (e *Engine) spell(ctx context.Context, s *tags.Set) *tags.Set {
+	if len(s.Artists)+len(s.AlbumArtists)+len(s.Producers) > 0 {
+		if all, err := e.DB.Library(ctx); err == nil {
+			spellingOf(all).use(s)
+		}
+	}
 	known, err := e.DB.TracksBy(ctx, s.AlbumArtist)
 	if err != nil || len(known) == 0 {
 		return s

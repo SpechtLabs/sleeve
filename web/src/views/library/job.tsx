@@ -20,7 +20,7 @@ export function JobNote({ job, ahead, onStop }: { job: Job; ahead: number; onSto
     <p className="said">
       {job.waiting
         ? `MusicBrainz doesn't answer, so sleeve tries again in a few minutes. ${at} of ${job.total.toLocaleString("en")} songs are done.`
-        : `${job.kind === "details" ? "Writing and checking" : "Moving"} song ${at} of ${job.total.toLocaleString("en")}. You can close this page.`}{" "}
+        : `${job.kind === "albums" ? "Moving" : "Writing and checking"} song ${at} of ${job.total.toLocaleString("en")}. You can close this page.`}{" "}
       {job.stopping ? (
         "It stops after the next few."
       ) : (

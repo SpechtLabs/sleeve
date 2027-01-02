@@ -42,6 +42,7 @@ const (
 	WhySecondFile  = "second-file"  // another file has the same place but sounds different
 	WhyUnknown     = "unknown"      // AcoustID doesn't know the recording
 	WhyNoReliable  = "no-reliable"  // AcoustID names something that doesn't fit the file
+	WhyClip        = "clip"         // the song is known, and it's much longer
 )
 
 const (
@@ -59,19 +60,20 @@ const (
 
 // Decision is what sleeve decided about one file, and why.
 type Decision struct {
-	File       *music.File    `json:"-"`
-	Group      *Group         `json:"-"`
-	Candidate  *Candidate     `json:"-"`
-	Fit        *Fit           `json:"fit,omitempty"`
-	Recording  *acoustid.Hit  `json:"recording,omitempty"`
-	Kept       *music.File    `json:"-"` // the better copy of a duplicate
-	Kind       Kind           `json:"kind"`
-	Why        string         `json:"why,omitempty"`
-	Said       Said           `json:"-"` // names for a song without a recording
-	Evidence   []string       `json:"evidence,omitempty"`
-	Hits       []acoustid.Hit `json:"hits,omitempty"` // near misses, for the inbox
-	Candidates []*Candidate   `json:"-"`
-	Sure       bool           `json:"sure,omitempty"` // everything about the album agrees
+	File       *music.File          `json:"-"`
+	Group      *Group               `json:"-"`
+	Candidate  *Candidate           `json:"-"`
+	Fit        *Fit                 `json:"fit,omitempty"`
+	Recording  *acoustid.Hit        `json:"recording,omitempty"`
+	Kept       *music.File          `json:"-"` // the better copy of a duplicate
+	Kind       Kind                 `json:"kind"`
+	Why        string               `json:"why,omitempty"`
+	Said       Said                 `json:"-"` // names for a song without a recording
+	Credit     []musicbrainz.Credit `json:"-"` // who that is, if MusicBrainz knows it
+	Evidence   []string             `json:"evidence,omitempty"`
+	Hits       []acoustid.Hit       `json:"hits,omitempty"` // near misses, for the inbox
+	Candidates []*Candidate         `json:"-"`
+	Sure       bool                 `json:"sure,omitempty"` // everything about the album agrees
 }
 
 // Decide settles every file of a drop.
@@ -400,13 +402,18 @@ func (m *Matcher) byName(ctx context.Context, f *music.File, d *Decision) error 
 			d.Evidence = []string{"MusicBrainz has a song with this artist, title and length"}
 			return nil
 		}
+		if whole := wholeSong(rs); whole != nil && IsClip(f.Duration, float64(whole.Length)/1000) {
+			d.Why = WhyClip
+			d.Hits = []acoustid.Hit{{ID: whole.ID, Title: whole.Title, Artists: credited(whole.ArtistCredit), Duration: float64(whole.Length) / 1000}}
+			return nil
+		}
 		d.Kind, d.Why = Named, ""
 		if i := slices.IndexFunc(rs, func(r musicbrainz.Recording) bool { return text.SameVersion(n.Title, r.Title) }); i >= 0 {
 			r = &rs[i] // an edit of another length is another song
 		} else {
 			r = &musicbrainz.Recording{Title: n.Title, ArtistCredit: r.ArtistCredit}
 		}
-		d.Said.Names = Names{musicbrainz.CreditName(r.ArtistCredit), n.Title}
+		d.Said.Names, d.Credit = Names{musicbrainz.CreditName(r.ArtistCredit), n.Title}, r.ArtistCredit
 		if text.Key(n.Title) != text.Key(r.Title) && text.Key(text.WithoutGuests(r.Title)) != "" {
 			d.Said.Title = r.Title
 		}
@@ -429,6 +436,24 @@ func (m *Matcher) byName(ctx context.Context, f *music.File, d *Decision) error 
 		}
 	}
 	return nil
+}
+
+// clipShare is how much of a song a file has to hold. Shorter versions than
+// that are rare, and the teasers that artists put on YouTube are common.
+const clipShare = 0.6
+
+// IsClip says whether a file is too short to be the whole song.
+func IsClip(seconds, song float64) bool { return seconds > 0 && seconds < clipShare*song }
+
+// wholeSong returns the shortest recording whose length is known.
+func wholeSong(rs []musicbrainz.Recording) *musicbrainz.Recording {
+	var out *musicbrainz.Recording
+	for i := range rs {
+		if r := &rs[i]; r.Length > 0 && (out == nil || r.Length < out.Length) {
+			out = r
+		}
+	}
+	return out
 }
 
 // distance is how far the lengths are apart. A recording that's only on live

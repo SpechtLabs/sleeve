@@ -15,6 +15,7 @@ export function kindOf(question: Question): Kind {
       return question.body.candidates?.length ? "edition" : "album";
     case "unknown":
     case "no-reliable":
+    case "clip":
       return "single";
     case "odd-track":
     case "second-file":
@@ -42,7 +43,8 @@ export const headings: Record<Kind, string> = {
 
 /** What the page asks. If it sounds like an audiobook, that comes first. */
 export function headingOf(question: Question): string {
-  return question.body.book ? "Is this an audiobook?" : headings[kindOf(question)];
+  if (question.body.book) return "Is this an audiobook?";
+  return question.why === "clip" ? "Is this only a clip?" : headings[kindOf(question)];
 }
 
 /** A single with a usable suggestion: it can be accepted without looking. */

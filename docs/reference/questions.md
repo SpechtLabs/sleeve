@@ -14,6 +14,7 @@ Every question in the inbox, why sleeve asks, and what you can answer. [Answer q
 | What is this album? | MusicBrainz has nothing that fits | A link, keep the tags, attic |
 | Is this an audiobook? | Nothing says so, but much of it sounds like talking. Only with a [folder for audiobooks](../guides/audiobooks.md) | Your audiobooks, or the answers of the two questions around this one |
 | Who made this recording? | AcoustID doesn't know the sound, or artist, title or length don't agree with it | Artist and title, a similar recording, a link, attic |
+| Is this only a clip? | The file lasts less than 60% of the song that MusicBrainz or your library knows under this name | Attic, or artist and title to keep it |
 | Accept these together? | Several singles from one drop have a usable suggestion | Accept all or some, attic |
 | Does this song belong to the album? | It doesn't fit the album of its folder, or that track is taken | Bonus track, single, a link, attic |
 | Replace your copy with this one? | sleeve can't say which copy is better, or the new one lacks songs | Replace, keep both, keep yours |

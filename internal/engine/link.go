@@ -76,7 +76,8 @@ func (e *Engine) linkRecording(ctx context.Context, ts []*store.Track, id string
 	set := e.spell(ctx, library.SingleTags(r, t.Tags.Year))
 	if !t.Tags.Single() { // the song stays on its album
 		on := t.Tags
-		on.Title, on.Artist, on.ArtistIDs, on.Recording = set.Title, set.Artist, set.ArtistIDs, set.Recording
+		on.Title, on.Artist, on.Recording = set.Title, set.Artist, set.Recording
+		on.ArtistIDs, on.Artists, on.Producers = set.ArtistIDs, set.Artists, set.Producers
 		set = &on
 	}
 	set.Genre = t.Tags.Genre

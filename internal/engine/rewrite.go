@@ -2,6 +2,7 @@ package engine
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -145,27 +146,29 @@ func (e *Engine) retagged(ctx context.Context, r *rewrite) (string, store.Edit, 
 	return out, x, syncFile(out)
 }
 
-// adopt keeps the tempo and the moods that a file brought along before sleeve
-// knew these tags. The database learns them from the edit.
+// adopt keeps the tempo, the moods and the names that a file brought along
+// before sleeve knew these tags. The database learns them from the edit.
 func adopt(file string, x *store.Edit) (*tags.Set, error) {
-	if x.Old.BPM == 0 || len(x.Old.Moods) == 0 {
-		now, err := tags.ReadSet(file)
-		if err != nil {
-			return nil, err
+	now, err := tags.ReadSet(file)
+	if err != nil {
+		return nil, err
+	}
+	if x.Old.BPM == 0 && now.BPM != 0 {
+		x.Old.BPM = now.BPM
+		x.New.BPM = cmp.Or(x.New.BPM, now.BPM)
+	}
+	take := func(file []string, old, next *[]string, still bool) {
+		if len(*old) > 0 || len(file) == 0 {
+			return
 		}
-		if x.Old.BPM == 0 && now.BPM != 0 {
-			x.Old.BPM = now.BPM
-			if x.New.BPM == 0 {
-				x.New.BPM = now.BPM
-			}
-		}
-		if len(x.Old.Moods) == 0 && len(now.Moods) > 0 {
-			x.Old.Moods = now.Moods
-			if len(x.New.Moods) == 0 {
-				x.New.Moods = now.Moods
-			}
+		if *old = file; len(*next) == 0 && still {
+			*next = file
 		}
 	}
+	take(now.Moods, &x.Old.Moods, &x.New.Moods, true)
+	take(now.Producers, &x.Old.Producers, &x.New.Producers, true)
+	take(now.Artists, &x.Old.Artists, &x.New.Artists, x.Old.Artist == x.New.Artist)
+	take(now.AlbumArtists, &x.Old.AlbumArtists, &x.New.AlbumArtists, x.Old.AlbumArtist == x.New.AlbumArtist)
 	return &x.New, nil
 }
 
@@ -173,7 +176,12 @@ func adopt(file string, x *store.Edit) (*tags.Set, error) {
 func sameWords(a, b *tags.Set) bool {
 	return a.Title == b.Title && a.Artist == b.Artist && a.AlbumArtist == b.AlbumArtist && a.Album == b.Album &&
 		a.Genre == b.Genre && a.Year == b.Year && a.Track == b.Track && a.Disc == b.Disc && a.ID == b.ID &&
-		a.BPM == b.BPM && slices.Equal(slices.Sorted(slices.Values(a.Moods)), slices.Sorted(slices.Values(b.Moods))) // WMA turns their order around
+		a.BPM == b.BPM && sameList(a.Moods, b.Moods) && sameList(a.Artists, b.Artists) && sameList(a.AlbumArtists, b.AlbumArtists) && sameList(a.Producers, b.Producers)
+}
+
+// sameList ignores the order, because WMA turns it around.
+func sameList(a, b []string) bool {
+	return slices.Equal(slices.Sorted(slices.Values(a)), slices.Sorted(slices.Values(b)))
 }
 
 // moveRest takes care of what isn't music: an album that moves takes its cover

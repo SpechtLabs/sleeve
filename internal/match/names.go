@@ -24,6 +24,8 @@ const (
 var (
 	// What video sites and uploaders put around a title.
 	noiseBrackets = regexp.MustCompile(`(?i)\s*[(\[{]\s*(official|offiziell\w*|lyrics?|audio|music|musik|video|hd|hq|4k|with lyrics|prod\b|free)[^()\[\]{}]*[)\]}]`)
+	videoBrackets = regexp.MustCompile(`(?i)\s*[(\[{][^()\[\]{}]*(music ?video|musikvideo|lyrics? video)[^()\[\]{}]*[)\]}]`)
+	videoWords    = regexp.MustCompile(`(?i)\s*(official |offizielles )?(music ?video|musikvideo|lyrics? video)`)
 	noiseTail     = regexp.MustCompile(`(?i)[\s+_|~-]+(with lyrics|lyrics?( video)?|official( \w+)? (video|audio)|music ?video|musikvideo|hq|hd|free download)\b.*$`)
 	ripTail       = regexp.MustCompile(`(?i)_opus-best$`)
 	trackLead     = regexp.MustCompile(`^\d{1,3}\s*[-._]\s*`)
@@ -41,7 +43,14 @@ func Clean(s string) string {
 	s = ornaments.ReplaceAllString(text.Repair(s), " ")
 	s = ripTail.ReplaceAllString(s, "")
 	s = noiseBrackets.ReplaceAllString(s, "")
-	if cut := noiseTail.ReplaceAllString(s, ""); text.Key(cut) != "" {
+	s = videoBrackets.ReplaceAllStringFunc(s, func(note string) string {
+		if len(text.Versions(note)) == 0 {
+			return ""
+		}
+		return videoWords.ReplaceAllString(note, "") // "(Live Music Video)" is still live
+	})
+	// A cut inside brackets would leave half a note behind.
+	if cut := noiseTail.ReplaceAllString(s, ""); text.Key(cut) != "" && strings.Count(cut, "(") == strings.Count(cut, ")") {
 		s = cut
 	}
 	return strings.Join(strings.Fields(looseEnds.ReplaceAllString(s, "")), " ")

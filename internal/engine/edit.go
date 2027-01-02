@@ -41,8 +41,9 @@ type Retag struct {
 // Effect is what an edit does, or would do.
 type Effect struct {
 	Folders []FolderMove `json:"folders"`
-	Paths   [][2]string  `json:"paths"` // old and new, only where they differ
-	Notes   []string     `json:"notes"` // what else a person should know
+	Paths   [][2]string  `json:"paths"`           // old and new, only where they differ
+	Notes   []string     `json:"notes"`           // what else a person should know
+	Names   []SongNames  `json:"names,omitempty"` // the artists that got a name of their own
 	Change  int64        `json:"change,omitempty"`
 	Songs   int          `json:"songs"`
 }
@@ -202,14 +203,16 @@ func (x *Fields) into(s *tags.Set) {
 // follow brings the tags in line that a person doesn't see: identifiers,
 // dates and totals.
 func (p *plan) follow() {
-	ids := p.artistIDs()
+	ids, names := p.artists()
 	for _, song := range slices.Sorted(maps.Keys(p.sets)) {
 		old, s := &p.byPath[song].Tags, p.sets[song]
 		if s.Artist != old.Artist {
-			s.ArtistIDs = idsFor(ids, s.Artist, old.Artist, old.ArtistIDs)
+			s.ArtistIDs = knownFor(ids, s.Artist, old.Artist, old.ArtistIDs)
+			s.Artists = knownFor(names, s.Artist, old.Artist, old.Artists)
 		}
 		if s.AlbumArtist != old.AlbumArtist {
-			s.AlbumArtistIDs = idsFor(ids, s.AlbumArtist, old.AlbumArtist, old.AlbumArtistIDs)
+			s.AlbumArtistIDs = knownFor(ids, s.AlbumArtist, old.AlbumArtist, old.AlbumArtistIDs)
+			s.AlbumArtists = knownFor(names, s.AlbumArtist, old.AlbumArtist, old.AlbumArtists)
 		}
 		if s.Year != old.Year && !strings.HasPrefix(s.OriginalDate, s.Year) || s.Year == "" {
 			s.OriginalDate = s.Year
@@ -229,28 +232,32 @@ func (p *plan) follow() {
 	p.countDiscs()
 }
 
-// artistIDs collects what the library knows about artists.
-func (p *plan) artistIDs() map[string][]string {
-	out := map[string][]string{}
-	for _, t := range p.all {
-		if len(t.Tags.ArtistIDs) > 0 && out[t.Tags.Artist] == nil {
-			out[t.Tags.Artist] = t.Tags.ArtistIDs
-		}
-		if len(t.Tags.AlbumArtistIDs) > 0 && out[t.Tags.AlbumArtist] == nil {
-			out[t.Tags.AlbumArtist] = t.Tags.AlbumArtistIDs
+// artists collects what the library knows about artists: their identifiers,
+// and the names of those who share a credit.
+func (p *plan) artists() (ids, names map[string][]string) {
+	ids, names = map[string][]string{}, map[string][]string{}
+	note := func(into map[string][]string, credit string, what []string) {
+		if len(what) > 0 && into[credit] == nil {
+			into[credit] = what
 		}
 	}
-	return out
+	for _, t := range p.all {
+		note(ids, t.Tags.Artist, t.Tags.ArtistIDs)
+		note(ids, t.Tags.AlbumArtist, t.Tags.AlbumArtistIDs)
+		note(names, t.Tags.Artist, t.Tags.Artists)
+		note(names, t.Tags.AlbumArtist, t.Tags.AlbumArtists)
+	}
+	return ids, names
 }
 
-// idsFor finds the identifiers for a new name. Another spelling is still the
-// same artist, and a name that nobody knows has none.
-func idsFor(known map[string][]string, name, old string, ids []string) []string {
+// knownFor finds the identifiers or names behind a new credit. Another
+// spelling is still the same artist, and a credit that nobody knows has none.
+func knownFor(known map[string][]string, name, old string, was []string) []string {
 	if k := known[name]; k != nil {
 		return k
 	}
 	if text.Key(name) == text.Key(old) {
-		return ids
+		return was
 	}
 	return nil
 }
@@ -278,7 +285,8 @@ func (p *plan) joinAlbum(song string, s *tags.Set) {
 	}
 	if host != nil {
 		s.Release, s.ReleaseGroup, s.ReleaseTrack = host.Release, host.ReleaseGroup, ""
-		s.OriginalDate, s.ReleaseDate, s.AlbumArtistIDs = host.OriginalDate, host.ReleaseDate, host.AlbumArtistIDs
+		s.OriginalDate, s.ReleaseDate = host.OriginalDate, host.ReleaseDate
+		s.AlbumArtistIDs, s.AlbumArtists = host.AlbumArtistIDs, host.AlbumArtists
 		s.TrackTotal, s.DiscTotal = host.TrackTotal, host.DiscTotal
 		if s.Disc == 0 {
 			s.Disc = host.Disc
@@ -476,7 +484,10 @@ func describe(rs []*rewrite) []string {
 	}{
 		{func(s *tags.Set) string { return s.Title }, "Title"},
 		{func(s *tags.Set) string { return s.Artist }, "Artist"},
+		{func(s *tags.Set) string { return strings.Join(s.Artists, " / ") }, "Artists on their own"},
 		{func(s *tags.Set) string { return s.AlbumArtist }, "Album artist"},
+		{func(s *tags.Set) string { return strings.Join(s.AlbumArtists, " / ") }, "Album artists on their own"},
+		{func(s *tags.Set) string { return strings.Join(s.Producers, " / ") }, "Producer"},
 		{func(s *tags.Set) string { return s.Album }, "Album"},
 		{func(s *tags.Set) string { return s.Year }, "Year"},
 		{func(s *tags.Set) string { return s.Genre }, "Genre"},

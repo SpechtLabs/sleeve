@@ -11,11 +11,14 @@ import (
 
 func TestRead(t *testing.T) {
 	for path, want := range map[string]Names{
-		"Odile Marrow - Slow Water (Official Video).mp3":  {"Odile Marrow", "Slow Water"},
-		"Odile Marrow- Slow Water [Lyrics] HQ.mp3":        {"Odile Marrow", "Slow Water"},
-		"03 - Odile Marrow - Slow Water.mp3":              {"Odile Marrow", "Slow Water"},
-		"Slow Water.mp3":                                  {"", "Slow Water"},
-		"Odile Marrow feat. Wren Okafor - Slow Water.mp3": {"Odile Marrow feat. Wren Okafor", "Slow Water"},
+		"Odile Marrow - Slow Water (Official Video).mp3":         {"Odile Marrow", "Slow Water"},
+		"Odile Marrow- Slow Water [Lyrics] HQ.mp3":               {"Odile Marrow", "Slow Water"},
+		"03 - Odile Marrow - Slow Water.mp3":                     {"Odile Marrow", "Slow Water"},
+		"Slow Water.mp3":                                         {"", "Slow Water"},
+		"Odile Marrow - Slow Water (Performance Musikvideo).mp3": {"Odile Marrow", "Slow Water"},
+		"Odile Marrow - Slow Water (Live Music Video).mp3":       {"Odile Marrow", "Slow Water (Live)"},
+		"Odile Marrow - Slow Water (The HD Cut).mp3":             {"Odile Marrow", "Slow Water (The HD Cut)"},
+		"Odile Marrow feat. Wren Okafor - Slow Water.mp3":        {"Odile Marrow feat. Wren Okafor", "Slow Water"},
 	} {
 		if got := Read(&music.File{Path: path}); got.Names != want {
 			t.Errorf("%s: %+v", path, got)
