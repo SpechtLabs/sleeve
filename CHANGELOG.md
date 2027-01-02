@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.17](https://github.com/SpechtLabs/sleeve/compare/v0.1.16...v0.1.17) (2027-01-02)
+
+
+### Features
+
+* follow songs that are moved by hand ([#65](https://github.com/SpechtLabs/sleeve/issues/65)) ([0df1190](https://github.com/SpechtLabs/sleeve/commit/0df1190c9cbed9b3c17a4c6123c461818c0754ed))
+
 ## [0.1.16](https://github.com/SpechtLabs/sleeve/compare/v0.1.15...v0.1.16) (2027-01-02)
 
 
