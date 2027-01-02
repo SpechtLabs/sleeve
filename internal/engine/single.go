@@ -63,6 +63,9 @@ func (e *Engine) shelveSong(ctx context.Context, d *store.Drop, it *item) error 
 		return e.shelveListed(ctx, d, it, listing)
 	}
 	if spot == nil {
+		if it.label != nil {
+			return e.shelveNamed(ctx, d, it, it.label, "The label says it's on “"+it.label.Album+"”")
+		}
 		return e.shelveSingle(ctx, d, it)
 	}
 	h := homeAt(spot)
@@ -132,9 +135,29 @@ func (e *Engine) named(ctx context.Context, d *store.Drop, row *store.File, x *m
 	n := x.Said
 	set := &tags.Set{Title: library.Text(n.Title), Artist: library.Text(n.Artist), Year: x.File.Tags.Year(), Album: tags.Singles}
 	set.AlbumArtist = library.MainArtist(set.Artist)
+	it := &item{row: row, file: x.File, set: set, evidence: x.Evidence}
+	if t := x.File.Tags; t.Delivered {
+		set.AlbumArtist = cmp.Or(library.Text(t.AlbumArtist), set.AlbumArtist)
+		if text.Key(t.Album) != "" {
+			it.label = &Home{Artist: set.AlbumArtist, Album: library.Text(match.StoreAlbum(t.Album)), Year: t.Year(), Disc: max(1, t.Disc), Track: t.Track, alone: aloneOn(x)}
+		}
+	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	return e.shelveSong(ctx, d, &item{row: row, file: x.File, set: set, evidence: x.Evidence})
+	return e.shelveSong(ctx, d, it)
+}
+
+// aloneOn says whether a song seems to be all that its release has: the release
+// is called like the song, and nothing else in the drop is on it.
+func aloneOn(x *match.Decision) bool {
+	t := x.File.Tags
+	name, title := text.Key(match.StoreAlbum(t.Album)), text.Key(t.Title)
+	if t.Track > 1 || name != title && name != text.Core(t.Title) {
+		return false
+	}
+	return x.Group == nil || !slices.ContainsFunc(x.Group.Files(), func(f *music.File) bool {
+		return f != x.File && text.Key(f.Tags.Album) == text.Key(t.Album)
+	})
 }
 
 // shelveSingle compares a song with what's there and keeps the best copy.

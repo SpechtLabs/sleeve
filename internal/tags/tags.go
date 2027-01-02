@@ -9,6 +9,7 @@ import (
 	_ "image/jpeg" // covers are JPEG
 	_ "image/png"  // some sources have PNG
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -84,8 +85,12 @@ func Read(path string) (music.Tags, error) {
 		}
 		return ""
 	}
+	// What YouTube writes into the description of a label's song. Downloaders
+	// put it into one of these tags.
+	delivered := slices.ContainsFunc([]string{"COMMENT", "DESCRIPTION", "SYNOPSIS"}, func(key string) bool { return strings.HasPrefix(get(key), "Provided to YouTube by ") })
 	return music.Tags{
-		Title: get(taglib.Title), Artist: get(taglib.Artist), AlbumArtist: get(taglib.AlbumArtist),
+		Delivered: delivered,
+		Title:     get(taglib.Title), Artist: get(taglib.Artist), AlbumArtist: get(taglib.AlbumArtist),
 		Album: get(taglib.Album), Date: get(taglib.Date), Genre: get(taglib.Genre),
 		Track: number(get(taglib.TrackNumber)), Disc: number(get(taglib.DiscNumber)),
 	}, nil

@@ -167,8 +167,11 @@ func (e *Engine) hiddenBooks(ctx context.Context, d *store.Drop, ds []*match.Dec
 				return nil, err
 			}
 		case why != "" && !piles[g]: // a pile has a question for each file
-			for _, f := range b.files {
-				hints[f] = why
+			for _, x := range xs {
+				hints[x.File] = why
+				if x.Kind == match.Named && x.File.Tags.Delivered { // labels deliver books as well, so somebody should listen
+					x.Kind, x.Why = match.Ask, match.WhyNoCandidate
+				}
 			}
 		}
 	}
@@ -188,7 +191,9 @@ func (e *Engine) soundsLikeBook(ctx context.Context, g *match.Group, xs []*match
 		}
 		return false, "", nil
 	}
-	if !slices.ContainsFunc(xs, func(x *match.Decision) bool { return x.Kind == match.Tagged || x.Kind == match.Ask }) {
+	if !slices.ContainsFunc(xs, func(x *match.Decision) bool {
+		return x.Kind == match.Tagged || x.Kind == match.Ask || x.Kind == match.Named && x.File.Tags.Delivered
+	}) {
 		return false, "", nil
 	}
 	share, err := e.talking(ctx, files, pile)
