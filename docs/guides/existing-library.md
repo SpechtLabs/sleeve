@@ -39,7 +39,11 @@ While reading, sleeve skips everything whose name begins with `.`, `@` or `#`, s
 
 ## After you changed files by hand
 
-Songs you delete or move out of the library are forgotten the next time you drop something, so you can delete an album and drop it again to have it sorted from scratch. sleeve doesn't notice edited tags or files you add yourself. Tell it:
+sleeve compares its list with your folders every five minutes. Songs you move or rename stay known, songs you delete are forgotten, and songs you copy into the library are taken in as they are. You can delete an album and drop it again to have it sorted from scratch.
+
+sleeve keeps the tags of a file that you move. If you rename a folder to make it an album, change the album on the [Library page](library.md) as well, or do it only there: then the folder follows.
+
+sleeve doesn't notice tags that you edited with another program. Tell it:
 
 ```shell
 docker compose stop sleeve

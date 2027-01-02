@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
-	"os"
 	"path"
 	"path/filepath"
 	"strings"
@@ -26,24 +25,9 @@ var audioFile = map[string]bool{".flac": true, ".mp3": true, ".opus": true, ".og
 func (e *Engine) Scan(ctx context.Context, progress func(done, total int)) (int, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	var paths []string
-	err := filepath.WalkDir(e.cfg.Library, func(p string, de fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if strings.HasPrefix(de.Name(), ".") || strings.HasPrefix(de.Name(), "@") || strings.HasPrefix(de.Name(), "#") {
-			if de.IsDir() && p != e.cfg.Library {
-				return fs.SkipDir
-			}
-			return nil
-		}
-		if de.Type().IsRegular() && audioFile[strings.ToLower(filepath.Ext(p))] {
-			paths = append(paths, p)
-		}
-		return ctx.Err()
-	})
+	paths, err := e.files(ctx)
 	if err != nil {
-		return 0, fmt.Errorf("read the library: %w", err)
+		return 0, err
 	}
 	out, errs := make([]store.Track, len(paths)), make([]error, len(paths))
 	slots, wg := make(chan struct{}, max(1, e.cfg.Workers)), sync.WaitGroup{}
@@ -76,6 +60,30 @@ func (e *Engine) Scan(ctx context.Context, progress func(done, total int)) (int,
 	return len(good), e.DB.ReplaceTracks(ctx, good)
 }
 
+// files lists every song in the folders of the library.
+func (e *Engine) files(ctx context.Context) ([]string, error) {
+	var paths []string
+	err := filepath.WalkDir(e.cfg.Library, func(p string, de fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if strings.HasPrefix(de.Name(), ".") || strings.HasPrefix(de.Name(), "@") || strings.HasPrefix(de.Name(), "#") {
+			if de.IsDir() && p != e.cfg.Library {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		if de.Type().IsRegular() && audioFile[strings.ToLower(filepath.Ext(p))] {
+			paths = append(paths, p)
+		}
+		return ctx.Err()
+	})
+	if err != nil {
+		return nil, fmt.Errorf("read the library: %w", err)
+	}
+	return paths, nil
+}
+
 // FirstScan reads the library if the database is empty, which happens on the
 // first start and after the database was lost.
 func (e *Engine) FirstScan(ctx context.Context, progress func(done, total int)) error {
@@ -88,34 +96,6 @@ func (e *Engine) FirstScan(ctx context.Context, progress func(done, total int)) 
 		e.Log.InfoContext(ctx, "read the library", slog.Int("songs", n))
 	}
 	return err
-}
-
-// forgetMissing drops songs from the database whose files are gone. Somebody
-// may have moved them away by hand, and a new copy must not be thrown out
-// because of a song that's no longer there.
-func (e *Engine) forgetMissing(ctx context.Context) error {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	if _, err := os.ReadDir(e.cfg.Library); err != nil {
-		return fmt.Errorf("read the library: %w", err) // not mounted, so nothing is known to be gone
-	}
-	paths, err := e.DB.TrackPaths(ctx)
-	if err != nil {
-		return err
-	}
-	var gone []string
-	for _, p := range paths {
-		if _, err := os.Lstat(e.LibraryPath(p)); errors.Is(err, fs.ErrNotExist) {
-			gone = append(gone, p)
-		} else if err != nil {
-			return fmt.Errorf("read the library: %w", err)
-		}
-	}
-	if len(gone) == 0 {
-		return nil
-	}
-	e.Log.InfoContext(ctx, "forgot songs that are no longer in the library", slog.Int("songs", len(gone)))
-	return e.DB.ForgetTracks(ctx, gone)
 }
 
 func (e *Engine) scanOne(ctx context.Context, p string) (store.Track, error) {

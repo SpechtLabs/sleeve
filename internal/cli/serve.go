@@ -123,7 +123,7 @@ func serve(cmd *cobra.Command, s *settings, version string) error {
 	}
 	page := &server.Waiting{}
 	srv := &http.Server{Addr: listen, Handler: page, ReadHeaderTimeout: goodbye, BaseContext: nil}
-	failed := make(chan error, 9)
+	failed := make(chan error, 10)
 	go func() { failed <- srv.ListenAndServe() }()
 	go func() {
 		if err := e.FirstScan(ctx, page.Progress); err != nil {
@@ -141,7 +141,7 @@ func serve(cmd *cobra.Command, s *settings, version string) error {
 		if giveIDs {
 			go giveSongIDs(ctx, e, log)
 		}
-		for _, watch := range []func(context.Context) error{e.Watch, e.WatchCovers, e.WatchHomes, e.RunJobs} {
+		for _, watch := range []func(context.Context) error{e.Watch, e.WatchCovers, e.WatchHomes, e.WatchFiles, e.RunJobs} {
 			go func() { failed <- watch(ctx) }()
 		}
 		go func() {
