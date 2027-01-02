@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.15](https://github.com/SpechtLabs/sleeve/compare/v0.1.14...v0.1.15) (2027-01-01)
+
+
+### Features
+
+* file songs on their albums and ask less ([#61](https://github.com/SpechtLabs/sleeve/issues/61)) ([ec57300](https://github.com/SpechtLabs/sleeve/commit/ec57300772fa95b0f2ab328156044ead29ecf645))
+
 ## [0.1.14](https://github.com/SpechtLabs/sleeve/compare/v0.1.13...v0.1.14) (2027-01-01)
 
 
