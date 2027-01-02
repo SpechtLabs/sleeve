@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.16](https://github.com/SpechtLabs/sleeve/compare/v0.1.15...v0.1.16) (2027-01-02)
+
+
+### Bug Fixes
+
+* write two moods into WMA files ([#63](https://github.com/SpechtLabs/sleeve/issues/63)) ([1c94c02](https://github.com/SpechtLabs/sleeve/commit/1c94c02a4e33a1a7cc3959dd74fb5bebbb51fcb4))
+
 ## [0.1.15](https://github.com/SpechtLabs/sleeve/compare/v0.1.14...v0.1.15) (2027-01-01)
 
 
