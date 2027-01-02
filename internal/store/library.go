@@ -286,11 +286,17 @@ func (s *Store) TrackPaths(ctx context.Context) ([]string, error) {
 	return out, rows.Err()
 }
 
-// ForgetTracks removes songs from the database. Their files are gone already.
-func (s *Store) ForgetTracks(ctx context.Context, paths []string) error {
+// FollowTracks removes songs whose files are gone already, and adds songs
+// that turned up.
+func (s *Store) FollowTracks(ctx context.Context, gone []string, found []Track) error {
 	return s.changeTracks(ctx, func(tx *sql.Tx) error {
-		for _, p := range paths {
+		for _, p := range gone {
 			if _, err := tx.ExecContext(ctx, `DELETE FROM tracks WHERE path = ?`, p); err != nil {
+				return err
+			}
+		}
+		for i := range found {
+			if err := addTrack(ctx, tx, &found[i]); err != nil {
 				return err
 			}
 		}

@@ -69,7 +69,9 @@ type Engine struct {
 	searched   atomic.Pointer[Lookup] // for the albums of singles
 	nextShare  time.Time              // only the queue uses it
 	cfg        Config
-	mu         sync.Mutex // guards the library
+	mu         sync.Mutex          // guards the library
+	seen       map[string]sighting // files that the library doesn't know
+	following  sync.Mutex          // guards seen
 }
 
 // Folders below Config.Work.
@@ -246,7 +248,7 @@ func (e *Engine) Process(ctx context.Context, d *store.Drop) error {
 		return err
 	}
 	before := e.answers()
-	err := e.forgetMissing(ctx)
+	err := e.follow(ctx)
 	if err == nil {
 		err = e.process(ctx, d)
 	}
