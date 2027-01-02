@@ -227,6 +227,8 @@ func TestLibraryAnswersInSentences(t *testing.T) {
 		{"no songs", "edit", `{"steps":[]}`},
 		{"a way out of the library", "edit", `{"steps":[{"songs":["../../etc/passwd"],"set":{"year":"1999"}}]}`},
 		{"a cover for nothing", "cover", `{"songs":["No/Such/01 - Song.flac"],"picture":"AAAA"}`},
+		{"artists of nothing", "artists", `{"songs":["No/Such/01 - Song.flac"]}`},
+		{"singles that are gone", "albums", `{"songs":["No/Such/01 - Song.flac"]}`},
 		{"a link to somewhere else", "compare", `{"songs":["No/Such/01 - Song.flac"],"link":"https://example.com/release/1"}`},
 		{"a link without songs", "link", `{"songs":[],"link":"https://musicbrainz.org/release/0f0f0f0f-0000-4000-8000-000000000000","only":[]}`},
 	} {

@@ -94,6 +94,17 @@ func TestArtistsGetNamesOfTheirOwn(t *testing.T) {
 	if _, err := b.e.NameArtists(t.Context(), all, false); err == nil {
 		t.Error("there was something left to do")
 	}
+	// Undo brings the old credit back, and it can be done again.
+	if err := b.e.Undo(t.Context(), out.Change); err != nil {
+		t.Fatal(err)
+	}
+	if s := b.tags(one); s.Artist != "Odile Marrow & Bo Lind prod. Ada & Co" || len(s.Artists)+len(s.AlbumArtists)+len(s.Producers) != 0 || len(s.ArtistIDs) != 3 {
+		t.Errorf("after undo: %+v", s)
+	}
+	b.inStep()
+	if out, err = b.e.NameArtists(t.Context(), all, false); err != nil {
+		t.Fatal(err)
+	}
 	// Another artist has other names.
 	b.edit(Retag{Songs: []string{one}, Set: Fields{Artist: new("Wren Okafor")}})
 	if s := b.tags(one); s.Artists != nil {
@@ -142,4 +153,64 @@ func TestAClipIsAQuestion(t *testing.T) {
 	if qs = b.questions(); len(qs) != 1 || qs[0].Why != "clip" {
 		t.Errorf("%+v, library %q", qs, b.library())
 	}
+}
+
+// An album whose second song has a guest: the job asks for the release, and
+// waits while nobody answers.
+func TestTheJobNamesArtistsOnAnAlbum(t *testing.T) {
+	b := newBench(t)
+	b.drop(b.rip("rip", ".mp3", 1, 2, 3, 4))
+	songs := paths(".mp3", 1, 2, 3, 4)
+	for _, song := range songs[:3] {
+		b.retag(song, func(s *tags.Set) {
+			s.Artist, s.ArtistIDs = "Odile Marrow feat. Bo Lind", []string{artistID, guestID}
+		})
+	}
+	b.retag(songs[3], func(s *tags.Set) { // MusicBrainz has nothing about this one
+		s.ArtistIDs, s.Recording, s.ReleaseTrack, s.Release = []string{artistID, guestID}, "", "", ""
+	})
+
+	up := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !up {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		a := album()
+		guest := duet().ArtistCredit[:2]
+		guest[1].JoinPhrase = ""
+		a.Media[0].Tracks[0].ArtistCredit = guest
+		a.Media[0].Tracks[1].ArtistCredit = nil // then it's the album's, and that's only one artist
+		a.Media[0].Tracks[2].ID = "moved"       // the recording is the next one to ask
+		if strings.HasPrefix(r.URL.Path, "/release/") {
+			_ = json.NewEncoder(w).Encode(a)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(musicbrainz.Recording{ID: recordingID(3), ArtistCredit: guest})
+	}))
+	t.Cleanup(srv.Close)
+	db, err := store.Open(t.Context(), t.TempDir()+"/answers.db") // the other one remembers the real album
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	b.e.MB = musicbrainz.New(db, "sleeve-test", musicbrainz.WithBase(srv.URL+"/"), musicbrainz.WithInterval(0), musicbrainz.WithAttempts(1))
+
+	if err := b.e.StartJob(t.Context(), JobArtists, songs); err != nil {
+		t.Fatal(err)
+	}
+	if wait := b.e.workOnJob(t.Context()); wait != jobPause || !b.e.Job().Waiting {
+		t.Errorf("wait %s, %+v", wait, b.e.Job())
+	}
+	up = true
+	b.e.workOnJob(t.Context())
+	if j := b.e.Job(); !j.Finished || j.Changed != 2 || j.Done != 4 || j.Failed != 0 {
+		t.Errorf("%+v", j)
+	}
+	for i, want := range [][]string{{"Odile Marrow", "Bo Lind"}, nil, {"Odile Marrow", "Bo Lind"}, nil} {
+		if s := b.tags(songs[i]); !slices.Equal(s.Artists, want) || s.AlbumArtists != nil || s.Producers != nil {
+			t.Errorf("song %d: %+v", i+1, s)
+		}
+	}
+	b.inStep()
 }
