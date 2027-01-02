@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.18](https://github.com/SpechtLabs/sleeve/compare/v0.1.17...v0.1.18) (2027-01-02)
+
+
+### Features
+
+* trust a label's own names if no catalog knows the song ([#67](https://github.com/SpechtLabs/sleeve/issues/67)) ([140d976](https://github.com/SpechtLabs/sleeve/commit/140d976321204fb2e7d704e95fca83ca69f2156f))
+
 ## [0.1.17](https://github.com/SpechtLabs/sleeve/compare/v0.1.16...v0.1.17) (2027-01-02)
 
 
