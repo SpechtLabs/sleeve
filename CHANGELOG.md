@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.19](https://github.com/SpechtLabs/sleeve/compare/v0.1.18...v0.1.19) (2027-01-02)
+
+
+### Features
+
+* name every artist of a song, and ask about clips ([#69](https://github.com/SpechtLabs/sleeve/issues/69)) ([dc2006a](https://github.com/SpechtLabs/sleeve/commit/dc2006ac082aed46121829436e5847345036e354))
+
 ## [0.1.18](https://github.com/SpechtLabs/sleeve/compare/v0.1.17...v0.1.18) (2027-01-02)
 
 
