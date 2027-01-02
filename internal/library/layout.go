@@ -145,12 +145,13 @@ var (
 )
 
 // names returns the main name of every artist, so that an artist has one name
-// on all songs. One that can't be read here stays as the credit writes it.
+// on all songs. The credit wins if it only spells the same name another way,
+// such as Jay-Z for JAŸ-Z, or if the main name can't be read here.
 func names(credit []musicbrainz.Credit) []string {
 	out := make([]string, 0, len(credit))
 	for _, c := range credit {
 		name := c.Artist.Name
-		if name == "" || !latin.MatchString(name) && latin.MatchString(c.Name) {
+		if name == "" || text.Key(name) == text.Key(c.Name) || !latin.MatchString(name) && latin.MatchString(c.Name) {
 			name = c.Name
 		}
 		out = append(out, Text(name))

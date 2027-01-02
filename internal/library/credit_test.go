@@ -28,6 +28,7 @@ func TestCredit(t *testing.T) {
 			"Odile Marrow feat. Bo Lind", []string{"Odile Marrow", "Bo Lind"}, []string{"Ada", "Kit"}, []string{"1", "2"},
 		},
 		"a name in another script": {[]musicbrainz.Credit{by("1", "Hoshi", "星", " & "), by("2", "Kit", "Kit", "")}, "Hoshi & Kit", []string{"Hoshi", "Kit"}, nil, []string{"1", "2"}},
+		"an ornament":              {[]musicbrainz.Credit{by("1", "Kay-O", "KAŸ-O", " & "), by("2", "Kit", "Kit", "")}, "Kay-O & Kit", []string{"Kay-O", "Kit"}, nil, []string{"1", "2"}},
 		"nobody":                   {nil, "", nil, nil, nil},
 	} {
 		var s tags.Set
