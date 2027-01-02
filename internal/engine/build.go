@@ -54,6 +54,7 @@ type item struct {
 	release  *musicbrainz.Release
 	fit      *match.Fit
 	evidence []string
+	label    *Home // the album that the label names, for a song that no catalog has
 }
 
 // ext returns the file extension for a codec, and whether sleeve has to

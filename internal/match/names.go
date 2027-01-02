@@ -64,6 +64,9 @@ type Said struct {
 func Read(f *music.File) Said {
 	name := Clean(trackLead.ReplaceAllString(stem(f.Path), ""))
 	artist, title := Clean(f.Tags.Artist), Clean(f.Tags.Title)
+	if f.Tags.Delivered && text.Key(f.Tags.Artist) != "" && text.Key(f.Tags.Title) != "" { // nobody else touched these
+		return Said{Names: Names{strings.TrimSpace(f.Tags.Artist), strings.TrimSpace(f.Tags.Title)}, Sure: true}
+	}
 	out := Said{Cover: anyCover.MatchString(stem(f.Path)) || anyCover.MatchString(f.Tags.Title)}
 	if nameless.MatchString(artist) {
 		artist = ""

@@ -339,7 +339,7 @@ func (m *Matcher) askByName(ctx context.Context, files []*music.File, all map[*m
 	}
 	for _, f := range files {
 		d := all[f]
-		if k := text.Key(f.Tags.Album); k != "" && parts[k] >= albumFiles {
+		if k := text.Key(f.Tags.Album); k != "" && parts[k] >= albumFiles && !f.Tags.Delivered {
 			continue // an album that MusicBrainz doesn't know stays together
 		}
 		if d == nil || d.Kind != Ask || f.Damaged() || f.Duration == 0 || f.Duration > longestSong {
@@ -348,7 +348,8 @@ func (m *Matcher) askByName(ctx context.Context, files []*music.File, all map[*m
 		switch d.Why {
 		case WhyUnknown, WhyNoReliable:
 		case WhyNoCandidate, WhyOddTrack, WhyUncertain: // an album folder stays together, and a person sees all of it
-			if !d.Group.Loose || len(d.Group.Units) > 1 || Labeled(d.Group, m.Name) != "" {
+			alone := d.Group.Loose && len(d.Group.Units) == 1 || d.Why == WhyNoCandidate && f.Tags.Delivered
+			if !alone || Labeled(d.Group, m.Name) != "" {
 				continue
 			}
 			d.Said = Read(f)
@@ -423,6 +424,9 @@ func (m *Matcher) byName(ctx context.Context, f *music.File, d *Decision) error 
 	if n := d.Said; n.Sure && !m.otherSong(f, n.Names) {
 		d.Kind, d.Why = Named, ""
 		d.Evidence = []string{"The tags name artist and title, and nothing speaks against them"}
+		if f.Tags.Delivered {
+			d.Evidence = []string{"No catalog has this song, but its label gave YouTube the names"}
+		}
 	}
 	return nil
 }

@@ -355,7 +355,7 @@ func (e *Engine) shelve(ctx context.Context, c *store.Change, items []*item, old
 		}
 	}
 	first := items[0].set
-	album := first.Track > 0
+	album := !first.Single()
 	genre := commonGenre(files)
 	for _, it := range items {
 		it.set.Genre = genre
@@ -375,7 +375,7 @@ func (e *Engine) shelve(ctx context.Context, c *store.Change, items []*item, old
 	for i, it := range items {
 		staged, f := staged[i], facts[i]
 		rel := library.Path(it.set, filepath.Ext(staged))
-		for n := 2; taken[strings.ToLower(rel)] || !album && e.occupied(ctx, rel); n++ {
+		for n := 2; taken[strings.ToLower(rel)] || it.set.Track == 0 && e.occupied(ctx, rel); n++ {
 			base := library.Path(it.set, "")
 			rel = fmt.Sprintf("%s (%d)%s", base, n, filepath.Ext(staged))
 		}

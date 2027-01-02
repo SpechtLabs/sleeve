@@ -391,6 +391,8 @@ func TestWhatSpeaksForABook(t *testing.T) {
 	}
 	drama := &musicbrainz.Release{ReleaseGroup: musicbrainz.ReleaseGroup{SecondaryTypes: []string{"Audio drama"}}}
 	g := &match.Group{Units: [][]*music.File{{f}}}
+	delivered := *f
+	delivered.Tags.Delivered = true
 	for name, c := range map[string]struct {
 		x         match.Decision
 		sure, why bool
@@ -402,8 +404,11 @@ func TestWhatSpeaksForABook(t *testing.T) {
 		"nobody knows it":              {match.Decision{Kind: match.Ask, Why: match.WhyNoCandidate}, true, true},
 		"complete tags, nobody knows":  {match.Decision{Kind: match.Tagged}, true, true},
 		"AcoustID knows the recording": {match.Decision{Kind: match.Single}, false, false},
+		"only its label knows it":      {match.Decision{Kind: match.Named, File: &delivered}, true, true},
 	} {
-		c.x.File = f
+		if c.x.File == nil {
+			c.x.File = f
+		}
 		sure, why, err := b.e.soundsLikeBook(t.Context(), g, []*match.Decision{&c.x}, []*music.File{f}, false)
 		if err != nil || sure != c.sure || (why != "") != c.why {
 			t.Errorf("%s: %v, %q, %v", name, sure, why, err)

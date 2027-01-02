@@ -48,6 +48,8 @@ Drop the video. sleeve takes the audio track as it is, without converting it, an
 
 A video often has an intro, so sleeve accepts a length that's up to 45 seconds off when everything else fits. A cover from YouTube rarely has a match on MusicBrainz, so expect a question. In the file name of a cover, the performer is the artist: `Harbour Static - Lanterns (Wren Okafor vocal cover)` becomes *Lanterns* by Wren Okafor. If you collect covers by the same person, [make a rule](rules.md).
 
+YouTube's own copies of a label's songs are different, because there the label wrote the names. Their description starts with "Provided to YouTube by", and [lathe](https://github.com/SpechtLabs/lathe) keeps that line in the song's comment. If no catalogue has such a song, sleeve files it under the label's names, on the album that the label names. The number of the track may be missing then.
+
 ## A pile of recovered files
 
 Recovery tools return files without folders, and often without names. Drop all of them at once, because sleeve looks for the album that explains the most files, and it can't see that if they come one by one.

@@ -46,6 +46,7 @@ type Home struct {
 	Track        int    `json:"track"`
 	Discs        int    `json:"discs,omitempty"`
 	Tracks       int    `json:"tracks,omitempty"`
+	alone        bool   // it's a single, unless the library has more of it
 }
 
 // homeOf names what an answer depends on: other names may have another album.
@@ -248,6 +249,15 @@ func listedHome(l *itunes.Song) *Home {
 // shelveListed puts a song on an album that only the other catalog has. The
 // caller holds the lock.
 func (e *Engine) shelveListed(ctx context.Context, d *store.Drop, it *item, h *Home) error {
+	if h.Track == 0 {
+		return e.shelveSingle(ctx, d, it)
+	}
+	return e.shelveNamed(ctx, d, it, h, "Apple's catalog has it on the album “"+h.Album+"”")
+}
+
+// shelveNamed puts a song on an album that MusicBrainz doesn't have. says is
+// how sleeve knows. The track's number may be missing.
+func (e *Engine) shelveNamed(ctx context.Context, d *store.Drop, it *item, h *Home, says string) error {
 	set, free, err := e.joined(ctx, it.set, h)
 	if err != nil {
 		return err
@@ -259,8 +269,11 @@ func (e *Engine) shelveListed(ctx context.Context, d *store.Drop, it *item, h *H
 	if err != nil {
 		return err
 	}
+	if h.alone && len(old) == 0 {
+		return e.shelveSingle(ctx, d, it)
+	}
 	it.set = set
-	it.evidence = append(slices.Clone(it.evidence), "Apple's catalog has it on the album “"+h.Album+"”")
+	it.evidence = append(slices.Clone(it.evidence), says)
 	c := &store.Change{Kind: KindAdded, DropID: d.ID, Evidence: it.evidence}
 	if len(old) > 0 {
 		c.Kind = KindFilled
@@ -286,7 +299,7 @@ func (e *Engine) joined(ctx context.Context, s *tags.Set, h *Home) (*tags.Set, b
 			continue
 		}
 		dir = t.Dir
-		if max(1, t.Tags.Disc) == set.Disc && t.Tags.Track == set.Track {
+		if set.Track > 0 && max(1, t.Tags.Disc) == set.Disc && t.Tags.Track == set.Track {
 			return nil, false, nil
 		}
 		o := &t.Tags
@@ -297,7 +310,7 @@ func (e *Engine) joined(ctx context.Context, s *tags.Set, h *Home) (*tags.Set, b
 	if set.DiscTotal > 0 && set.Disc > set.DiscTotal {
 		return nil, false, nil // it's another edition
 	}
-	return &set, set.Track > 0, nil
+	return &set, true, nil
 }
 
 // plainAlbum says whether the library has the album without a release of
@@ -418,7 +431,7 @@ func (e *Engine) atHome(ctx context.Context, t *store.Track, h *Home) (*tags.Set
 	}
 	if h.Release == "" || plain {
 		set, free, err := e.joined(ctx, &t.Tags, h)
-		if err != nil || !free {
+		if err != nil || !free || set.Track == 0 {
 			return nil, err
 		}
 		return set, nil

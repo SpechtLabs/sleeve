@@ -22,6 +22,9 @@ type Tags struct {
 	Genre       string `json:"genre,omitempty"`
 	Track       int    `json:"track,omitempty"`
 	Disc        int    `json:"disc,omitempty"`
+	// Delivered means that the song came to YouTube from its label, and that
+	// the names are the label's own.
+	Delivered bool `json:"delivered,omitempty"`
 }
 
 // Year returns the first four characters of the date, if there are four.
